@@ -2,6 +2,8 @@
 ! (C) Crown copyright Met Office. All rights reserved.
 ! For further details please refer to the file COPYRIGHT.txt
 ! which you should have received as part of this distribution.
+! Some of the content of this file has been produced with the assistance of
+! Met Office Github Copilot Enterprise
 ! *****************************COPYRIGHT*******************************
 !
 ! Set the variables in the Socrates cloud type
