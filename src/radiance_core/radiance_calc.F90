@@ -869,7 +869,8 @@ SUBROUTINE radiance_calc(control, dimen, spectrum, atm, cld, aer, bound, radout)
   END IF
 
 ! Set the Rayleigh scattering for each k-term
-  IF (spectrum%rayleigh%i_rayleigh_scheme == ip_rayleigh_sub_band) THEN
+  IF (control%l_rayleigh .AND. &
+      spectrum%rayleigh%i_rayleigh_scheme == ip_rayleigh_sub_band) THEN
     rayleigh_coeff_term = 0.0_RealK
     i_sub_band_term = 0
     DO sub_band=1, Spectrum%Var%n_sub_band

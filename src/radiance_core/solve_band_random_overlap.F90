@@ -666,7 +666,8 @@ SUBROUTINE solve_band_random_overlap(ierr                               &
       END DO
 
       ! Set the Rayleigh scattering for this k-term
-      IF (spectrum%rayleigh%i_rayleigh_scheme == ip_rayleigh_sub_band) THEN
+      IF (control%l_rayleigh .AND. &
+          spectrum%rayleigh%i_rayleigh_scheme == ip_rayleigh_sub_band) THEN
         rayleigh_adjust(k_inner) &
           = rayleigh_coeff_term(iex_major(k_inner), i_band) &
           - spectrum%rayleigh%rayleigh_coeff(i_band)

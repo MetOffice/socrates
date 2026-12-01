@@ -1138,7 +1138,8 @@ SUBROUTINE solve_band_k_eqv_scl(ierr &
     END IF
 
 !   Set the Rayleigh scattering for this k-term
-    IF (spectrum%rayleigh%i_rayleigh_scheme == ip_rayleigh_sub_band) THEN
+    IF (control%l_rayleigh .AND. &
+        spectrum%rayleigh%i_rayleigh_scheme == ip_rayleigh_sub_band) THEN
       rayleigh_adjust = rayleigh_coeff_term(iex, i_band) &
         - spectrum%rayleigh%rayleigh_coeff(i_band)
     ELSE
