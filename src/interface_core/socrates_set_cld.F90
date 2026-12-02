@@ -512,8 +512,10 @@ case (ip_cloud_ice_water, ip_cloud_combine_ice_water)
     call set_cld_field(frac, cloud_frac, cloud_frac_1d)
     do k = dimen%id_cloud_top, atm%n_layer
       do l = 1, atm%n_profile
-        if (frac_liq(l, k) + frac_ice(l, k) > eps) then
+        if (frac(l, k) > 0.0_RealK .and. frac_liq(l, k) + frac_ice(l, k) > eps) then
           ! Split mixed phase fraction between ice and liquid
+          ! Only update fractions by splitting if total fraction is non-zero
+          ! Otherwise set the fractions to zero
           call split_mix_phase(ip_cloud_type_water, ip_cloud_type_ice)
           cld%frac_cloud(l, k, ip_cloud_type_water) = &
             frac(l, k)*frac_liq(l, k) / (frac_liq(l, k)+frac_ice(l, k))
@@ -546,13 +548,18 @@ case (ip_cloud_ice_water, ip_cloud_combine_ice_water)
       call set_cld_field(frac, conv_frac, conv_frac_1d)
       do k = dimen%id_cloud_top, atm%n_layer
         do l = 1, atm%n_profile
-          if (frac_liq(l, k) + frac_ice(l, k) > eps) then
+          if (frac(l, k) > 0.0_RealK .and. frac_liq(l, k) + frac_ice(l, k) > eps) then
             ! Split mixed phase fraction between ice and liquid
+            ! Only update fractions by splitting if total fraction is non-zero
+            ! Otherwise set the fractions to zero
             call split_mix_phase(ip_cloud_type_water, ip_cloud_type_ice)
             frac_liq(l, k) = &
               frac(l, k)*frac_liq(l, k) / (frac_liq(l, k)+frac_ice(l, k))
             frac_ice(l, k) = &
               frac(l, k)*frac_ice(l, k) / (frac_liq(l, k)+frac_ice(l, k))
+          else
+            frac_liq(l, k) = 0.0_RealK
+            frac_ice(l, k) = 0.0_RealK
           end if
         end do
       end do
@@ -664,9 +671,12 @@ case (ip_cloud_csiw, ip_cloud_split_ice_water)
     call set_cld_field(frac, cloud_frac, cloud_frac_1d)
     do k = dimen%id_cloud_top, atm%n_layer
       do l = 1, atm%n_profile
-        if (frac_liq(l, k) + frac_ice(l, k) > eps) then
+        if (frac(l, k) > 0.0_RealK .and. frac_liq(l, k) + frac_ice(l, k) > eps) then
           ! Split mixed phase fraction between ice and liquid
+          ! Only update fractions by splitting if total fraction is non-zero
+          ! Otherwise set the fractions to zero
           call split_mix_phase(ip_cloud_type_sw, ip_cloud_type_si)
+          ! The split can remove all of the cloud (e.g. when frac is zero)
           cld%frac_cloud(l, k, ip_cloud_type_sw) = &
             frac(l, k)*frac_liq(l, k) / (frac_liq(l, k)+frac_ice(l, k))
           cld%frac_cloud(l, k, ip_cloud_type_si) = &
@@ -696,8 +706,10 @@ case (ip_cloud_csiw, ip_cloud_split_ice_water)
     call set_cld_field(frac, conv_frac, conv_frac_1d)
     do k = dimen%id_cloud_top, atm%n_layer
       do l = 1, atm%n_profile
-        if (frac_liq(l, k) + frac_ice(l, k) > eps) then
+        if (frac(l, k) > 0.0_RealK .and. frac_liq(l, k) + frac_ice(l, k) > eps) then
           ! Split mixed phase fraction between ice and liquid
+          ! Only update fractions by splitting if total fraction is non-zero
+          ! Otherwise set the fractions to zero
           call split_mix_phase(ip_cloud_type_cw, ip_cloud_type_ci)
           cld%frac_cloud(l, k, ip_cloud_type_cw) = &
             frac(l, k)*frac_liq(l, k) / (frac_liq(l, k)+frac_ice(l, k))
