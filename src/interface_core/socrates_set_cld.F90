@@ -514,7 +514,7 @@ case (ip_cloud_ice_water, ip_cloud_combine_ice_water)
     call set_cld_field(frac, cloud_frac, cloud_frac_1d)
     do k = dimen%id_cloud_top, atm%n_layer
       do l = 1, atm%n_profile
-        if (frac(1,k) > 0.0_RealK .and. frac_liq(l, k) + frac_ice(l, k) > eps) then
+        if (frac(l, k) > 0.0_RealK .and. frac_liq(l, k) + frac_ice(l, k) > eps) then
           ! Split mixed phase fraction between ice and liquid
           ! Only update fractions by splitting if total fraction is non-zero
           ! Otherwise set the fractions to zero
@@ -550,7 +550,7 @@ case (ip_cloud_ice_water, ip_cloud_combine_ice_water)
       call set_cld_field(frac, conv_frac, conv_frac_1d)
       do k = dimen%id_cloud_top, atm%n_layer
         do l = 1, atm%n_profile
-          if (frac(l,k) > 0.0_RealK .and. frac_liq(l, k) + frac_ice(l, k) > eps) then
+          if (frac(l, k) > 0.0_RealK .and. frac_liq(l, k) + frac_ice(l, k) > eps) then
             ! Split mixed phase fraction between ice and liquid
             ! Only update fractions by splitting if total fraction is non-zero
             ! Otherwise set the fractions to zero
