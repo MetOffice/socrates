@@ -33,8 +33,8 @@ SUBROUTINE cg_kappa_ms(ms, ls_trunc, ls_brdf_trunc                      &
 
 
   USE realtype_rd, ONLY: RealK
-  USE yomhook, ONLY: lhook, dr_hook
-  USE parkind1, ONLY: jprb, jpim
+  USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
+  USE vernier_timing_mod, ONLY: lprof_socrates
 
   IMPLICIT NONE
 
@@ -73,14 +73,12 @@ SUBROUTINE cg_kappa_ms(ms, ls_trunc, ls_brdf_trunc                      &
     , lsr
 !       Reduced polar order
 
-  INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-  INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-  REAL(KIND=jprb)               :: zhook_handle
+  INTEGER(KIND=vik) :: vnr_handle_1
 
   CHARACTER(LEN=*), PARAMETER :: RoutineName='CG_KAPPA_MS'
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+  IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
 
 ! Consider first the case where l+m is even. In this case the
 ! documented formula is applied directly, with the omission
@@ -114,7 +112,7 @@ SUBROUTINE cg_kappa_ms(ms, ls_trunc, ls_brdf_trunc                      &
   END DO
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+  IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 END SUBROUTINE cg_kappa_ms
 END MODULE cg_kappa_ms_mod

@@ -17,8 +17,8 @@ CONTAINS
 FUNCTION set_n_source_coeff(isolir, l_ir_source_quad)
 
   USE rad_pcf,  ONLY: ip_solar
-  USE yomhook,  ONLY: lhook, dr_hook
-  USE parkind1, ONLY: jprb, jpim
+  USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
+  USE vernier_timing_mod, ONLY: lprof_socrates
 
   IMPLICIT NONE
 
@@ -31,14 +31,12 @@ FUNCTION set_n_source_coeff(isolir, l_ir_source_quad)
   INTEGER :: set_n_source_coeff
 !   Returned number of source coefficients
 
-  INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-  INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-  REAL(KIND=jprb)               :: zhook_handle
+  INTEGER(KIND=vik) :: vnr_handle_1
 
   CHARACTER(LEN=*), PARAMETER :: RoutineName='SET_N_SOURCE_COEFF'
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+  IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
 
   IF (isolir == ip_solar) THEN
     set_n_source_coeff=2
@@ -50,7 +48,7 @@ FUNCTION set_n_source_coeff(isolir, l_ir_source_quad)
     END IF
   END IF
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+  IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 END FUNCTION set_n_source_coeff
 END MODULE set_n_source_coeff_mod

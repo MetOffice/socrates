@@ -31,8 +31,8 @@ SUBROUTINE diff_planck_source(control, dimen, spectrum, atm, bound, &
   USE realtype_rd,  ONLY: RealK
   USE rad_pcf,      ONLY: ip_spherical_harmonic, ip_surf_alb_diff
   USE rad_ccf,      ONLY: pi
-  USE yomhook,      ONLY: lhook, dr_hook
-  USE parkind1,     ONLY: jprb, jpim
+  USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
+  USE vernier_timing_mod, ONLY: lprof_socrates
 
   USE planck_flux_band_mod, ONLY: planck_flux_band
 
@@ -76,14 +76,12 @@ SUBROUTINE diff_planck_source(control, dimen, spectrum, atm, bound, &
   LOGICAL :: l_flux_tile = .FALSE.
 !     Local flag to use tile emission rather than temperature
 
-  INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-  INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-  REAL(KIND=jprb)               :: zhook_handle
+  INTEGER(KIND=vik) :: vnr_handle_1
 
   CHARACTER(LEN=*), PARAMETER :: RoutineName='DIFF_PLANCK_SOURCE'
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+  IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
 
   IF (control%i_angular_integration == ip_spherical_harmonic) THEN
 !   Calculate the Planckian radiance on viewing levels.
@@ -195,7 +193,7 @@ SUBROUTINE diff_planck_source(control, dimen, spectrum, atm, bound, &
   END IF
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+  IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 END SUBROUTINE diff_planck_source
 END MODULE diff_planck_source_mod

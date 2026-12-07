@@ -8,3 +8,4 @@
 | Pierre-siddall | Pierre Siddall | Met Office | 2026-03-16 |
 | nichollsh | Harrison Nicholls | University of Cambridge | 2026-03-24 |
 | yaswant | Yaswant Pradhan | Met Office | 2026-07-17 |
+| MetBenjaminWent | Benjamin Went | Met Office | 2026-12-07 |
