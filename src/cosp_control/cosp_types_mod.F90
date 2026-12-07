@@ -11,8 +11,6 @@
 !------------------------------------------------------------------------------
 
 module cosp2_types_mod
-use yomhook, only: lhook, dr_hook
-use parkind1, only: jpim, jprb
 use cosp_kinds, only: wp
 use mod_cosp, only: cosp_optical_inputs, cosp_column_inputs, cosp_outputs
 use mod_cosp_config, only: numisccptaubins, numisccppresbins,                  &

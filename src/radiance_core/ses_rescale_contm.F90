@@ -22,7 +22,6 @@ SUBROUTINE ses_rescale_contm(nd_profile, nd_layer                       &
   USE rad_ccf, ONLY: mol_weight_air, n_avogadro, k_boltzmann
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   IMPLICIT NONE
 

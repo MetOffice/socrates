@@ -100,7 +100,6 @@ SUBROUTINE mcica_sample(ierr                                            &
     i_err_fatal
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength
   USE circumsolar_fraction_mod, ONLY: circumsolar_fraction

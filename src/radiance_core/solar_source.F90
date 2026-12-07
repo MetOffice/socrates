@@ -26,7 +26,6 @@ SUBROUTINE solar_source(control, bound, n_profile, n_layer              &
   USE def_bound,   ONLY: StrBound
   USE rad_pcf,     ONLY: ip_direct_csr_scaling,ip_direct_noscaling,     &
                          ip_scf_solar_down,ip_scf_solar_up
-  USE parkind1, ONLY: jprb, jpim
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
 

@@ -88,7 +88,6 @@ SUBROUTINE build_sph_matrix(i_sph_algorithm, euler_factor               &
   USE rad_ccf, ONLY: pi
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE calc_surf_rad_mod, ONLY: calc_surf_rad
   USE calc_top_rad_mod, ONLY: calc_top_rad
   USE eig_sys_mod, ONLY: eig_sys

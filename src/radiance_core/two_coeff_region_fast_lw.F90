@@ -31,7 +31,6 @@ SUBROUTINE two_coeff_region_fast_lw(ierr                                &
   USE rad_pcf, ONLY: i_err_fatal, ip_infra_red, ip_region_clear
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength
   USE two_coeff_fast_lw_mod, ONLY: two_coeff_fast_lw

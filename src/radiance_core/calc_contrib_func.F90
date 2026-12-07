@@ -23,7 +23,6 @@ SUBROUTINE calc_contrib_func(n_profile, n_layer, n_cloud_top                   &
   USE diffusivity_factor, ONLY: diffusivity_factor_cf
   USE realtype_rd, ONLY: RealK
   USE def_ss_prop, ONLY: str_ss_prop
-  USE parkind1, ONLY: jprb, jpim
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
 

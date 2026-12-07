@@ -20,7 +20,6 @@
       USE gas_list_pcf, ONLY: molar_weight, ip_h2o
       USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
       USE vernier_timing_mod, ONLY: lprof_socrates
-      USE parkind1, ONLY: jprb, jpim
       IMPLICIT NONE
 !
 ! Purpose:

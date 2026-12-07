@@ -23,7 +23,6 @@ SUBROUTINE solang(orbit, t, dt, sindec, eqt, lat, lon, k,                      &
 
 USE realtype_rd, ONLY: RealK
 USE rad_ccf, ONLY: pi, seconds_per_day
-USE parkind1, ONLY: jprb, jpim
 USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
 USE vernier_timing_mod, ONLY: lprof_socrates
 USE def_orbit, ONLY: StrOrbit, &

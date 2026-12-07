@@ -36,7 +36,6 @@ SUBROUTINE aggregate_cloud(ierr                                         &
                      i_err_fatal, ip_cloud_part_corr_cnv,ip_cloud_triple
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength
 

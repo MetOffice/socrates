@@ -55,7 +55,6 @@ SUBROUTINE opt_prop_ice_cloud(ierr                                      &
   USE rad_ccf, ONLY: pi
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength
   USE opt_prop_pade_2_mod, ONLY: opt_prop_pade_2

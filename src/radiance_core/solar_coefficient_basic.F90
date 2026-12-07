@@ -26,7 +26,6 @@ SUBROUTINE solar_coefficient_basic(control                              &
                      ip_pifm85
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE def_control, ONLY: StrCtrl
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength

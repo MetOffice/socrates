@@ -100,7 +100,6 @@ SUBROUTINE monochromatic_radiance(ierr                                  &
                      ip_surf_alb_diff
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE calc_contrib_func_mod, ONLY: calc_contrib_func 
   USE spherical_trans_coeff_mod, ONLY: spherical_trans_coeff
   USE gauss_angle_mod, ONLY: gauss_angle

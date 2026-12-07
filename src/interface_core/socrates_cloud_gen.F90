@@ -59,8 +59,6 @@ subroutine cloud_gen(nd_layer, cloud_top, n_layer, nd_profile, il1, il2, &
                      n_subcol_cld, c_sub)
 
 use realtype_rd, only: RealK
-use yomhook, only: lhook, dr_hook
-use parkind1, only: jprb, jpim
 use ereport_mod, only: ereport
 
 implicit none

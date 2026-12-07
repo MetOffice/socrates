@@ -56,7 +56,6 @@ SUBROUTINE two_stream(ierr                                              &
                      ip_scatter_approx, ip_scatter_full
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE column_solver_mod, ONLY: column_solver
   USE ir_source_mod, ONLY: ir_source
   USE two_coeff_fast_lw_mod, ONLY: two_coeff_fast_lw

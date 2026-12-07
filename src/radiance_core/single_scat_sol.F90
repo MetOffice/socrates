@@ -40,7 +40,6 @@ SUBROUTINE single_scat_sol(n_profile, n_layer                           &
   USE rad_ccf, ONLY: pi
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   IMPLICIT NONE
 

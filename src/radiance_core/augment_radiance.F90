@@ -52,7 +52,6 @@ SUBROUTINE augment_radiance(control, sp, atm, bound, radout             &
                      ip_ir_gauss, ip_sph_mode_flux, ip_sph_mode_rad
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   IMPLICIT NONE
 

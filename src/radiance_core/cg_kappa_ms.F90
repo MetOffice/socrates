@@ -35,7 +35,6 @@ SUBROUTINE cg_kappa_ms(ms, ls_trunc, ls_brdf_trunc                      &
   USE realtype_rd, ONLY: RealK
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   IMPLICIT NONE
 

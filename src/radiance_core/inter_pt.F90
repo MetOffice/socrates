@@ -27,7 +27,6 @@ SUBROUTINE inter_pt(nd_profile, nd_layer                                &
   USE realtype_rd, ONLY: RealK
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   IMPLICIT NONE
 

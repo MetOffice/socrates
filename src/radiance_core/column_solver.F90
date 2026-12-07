@@ -42,7 +42,6 @@ SUBROUTINE column_solver(ierr, control, bound, sph_common, sph_comp     &
                      ip_solver_homogen_direct
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength
   USE band_solver_mod, ONLY: band_solver

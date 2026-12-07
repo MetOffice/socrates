@@ -27,7 +27,6 @@ SUBROUTINE set_moist_aerosol_properties(ierr                            &
   USE rad_pcf
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE ereport_mod, ONLY: ereport
 
   IMPLICIT NONE

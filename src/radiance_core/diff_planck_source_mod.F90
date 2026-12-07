@@ -33,7 +33,6 @@ SUBROUTINE diff_planck_source(control, dimen, spectrum, atm, bound, &
   USE rad_ccf,      ONLY: pi
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1,     ONLY: jprb, jpim
 
   USE planck_flux_band_mod, ONLY: planck_flux_band
 

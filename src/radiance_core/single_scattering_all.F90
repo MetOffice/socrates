@@ -30,7 +30,6 @@ SUBROUTINE single_scattering_all(i_scatter_method_band                  &
   USE def_ss_prop, ONLY: STR_ss_prop
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE single_scattering_mod, ONLY: single_scattering
 
   IMPLICIT NONE

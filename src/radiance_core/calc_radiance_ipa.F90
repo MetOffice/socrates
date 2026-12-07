@@ -67,7 +67,6 @@ SUBROUTINE calc_radiance_ipa(                                           &
                      ip_sph_reduced_iter, ip_sph_mode_rad
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE sph_solver_mod, ONLY: sph_solver
 
   IMPLICIT NONE

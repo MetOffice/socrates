@@ -19,7 +19,6 @@ FUNCTION set_n_source_coeff(isolir, l_ir_source_quad)
   USE rad_pcf,  ONLY: ip_solar
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   IMPLICIT NONE
 

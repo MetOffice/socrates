@@ -23,8 +23,6 @@ subroutine solinc(n_profile, cos_zenith_angle, sol_azimuth, &
 
 use realtype_rd, only: RealK
 use rad_ccf, only: pi
-use parkind1, only: jprb, jpim
-use yomhook, only: lhook, dr_hook
 
 implicit none
 

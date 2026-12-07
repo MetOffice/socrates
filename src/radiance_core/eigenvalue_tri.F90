@@ -29,7 +29,6 @@ SUBROUTINE eigenvalue_tri(n_matrix, n_in, d, e                          &
   USE rad_pcf, ONLY: i_warning
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength
 

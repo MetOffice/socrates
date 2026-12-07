@@ -18,7 +18,6 @@ USE def_dimen,              ONLY: StrDim
 USE def_atm,                ONLY: StrAtm
 USE def_bound,              ONLY: StrBound
 USE def_spherical_geometry, ONLY: StrSphGeo
-USE parkind1,               ONLY: jprb, jpim
 USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
 USE vernier_timing_mod, ONLY: lprof_socrates
 

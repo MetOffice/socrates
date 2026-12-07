@@ -28,7 +28,6 @@ SUBROUTINE eval_uplm(ms, n_max_order, n_direction, x                    &
   USE rad_ccf, ONLY: pi
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   IMPLICIT NONE
 

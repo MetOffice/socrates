@@ -72,7 +72,6 @@ SUBROUTINE monochromatic_radiance_tseq(ierr                             &
                      ip_cloud_column_max
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE calc_actinic_flux_mod, ONLY: calc_actinic_flux
   USE calc_flux_ipa_mod, ONLY: calc_flux_ipa
   USE copy_clr_full_mod, ONLY: copy_clr_full

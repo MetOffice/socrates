@@ -22,7 +22,6 @@ SUBROUTINE spherical_solar_source(bound, sph_common, sph_comp,                 &
   USE def_bound,              ONLY: StrBound
   USE def_spherical_geometry, ONLY: StrSphCommon, StrSphComp
   USE rad_pcf,                ONLY: ip_scf_solar_up, ip_scf_solar_down
-  USE parkind1,               ONLY: jprb, jpim
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
 

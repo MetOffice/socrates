@@ -67,7 +67,6 @@ SUBROUTINE mcica_column(ierr                                            &
                      ip_scatter_approx, ip_solar,  ip_scatter_full
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   USE set_n_source_coeff_mod, ONLY: set_n_source_coeff
   USE calc_actinic_flux_mod, ONLY: calc_actinic_flux

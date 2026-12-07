@@ -35,7 +35,6 @@ SUBROUTINE inter_k(n_profile, n_layer, n_band_absorb                    &
   USE rad_pcf, ONLY: ip_cont_h2o, ip_cont_o2n2_2
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   IMPLICIT NONE
 

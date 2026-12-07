@@ -28,7 +28,6 @@ FUNCTION set_n_cloud_parameter(i_scheme, i_component, n_phase_term)
                      ip_sun_shine_vn2_vis, ip_ice_pade_2_phf
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   IMPLICIT NONE
 

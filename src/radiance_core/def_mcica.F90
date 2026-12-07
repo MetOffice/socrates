@@ -63,7 +63,6 @@ SUBROUTINE read_mcica_data(mcica_data, filename, sp_sw, sp_lw)
 USE def_spectrum, ONLY: StrSpecData
 USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
 USE vernier_timing_mod, ONLY: lprof_socrates
-USE parkind1, ONLY: jprb, jpim
 USE ereport_mod, ONLY : ereport
 
 IMPLICIT NONE

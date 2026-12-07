@@ -91,7 +91,6 @@ SUBROUTINE solve_band_without_gas(ierr                                  &
                      ip_scatter_full
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE augment_radiance_mod, ONLY: augment_radiance
   USE augment_tiled_radiance_mod, ONLY: augment_tiled_radiance
   USE monochromatic_radiance_mod, ONLY: monochromatic_radiance

@@ -33,7 +33,6 @@ SUBROUTINE two_coeff_fast_lw(n_profile                                  &
   USE rad_pcf, ONLY: ip_scf_ir_1d,ip_scf_ir_2d
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   IMPLICIT NONE
 

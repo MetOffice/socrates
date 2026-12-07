@@ -33,7 +33,6 @@ SUBROUTINE monochromatic_gas_flux(n_profile, n_layer                    &
   USE vectlib_mod, ONLY : exp_v
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   IMPLICIT NONE
 

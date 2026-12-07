@@ -100,7 +100,6 @@ SUBROUTINE solve_band_random_overlap_resort_rebin(ierr                         &
                      ip_two_stream, ip_ir_gauss
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE augment_radiance_mod, ONLY: augment_radiance
   USE augment_tiled_radiance_mod, ONLY: augment_tiled_radiance
   USE calc_gauss_weight_90_mod, ONLY: calc_gauss_weight_90

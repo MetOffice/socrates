@@ -29,7 +29,6 @@ SUBROUTINE trans_source_coeff(control, n_profile                        &
   USE vectlib_mod, ONLY : exp_v
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE def_control, ONLY: StrCtrl
 
   IMPLICIT NONE

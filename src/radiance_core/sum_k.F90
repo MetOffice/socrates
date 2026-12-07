@@ -24,7 +24,6 @@ SUBROUTINE sum_k(ierr, n_profile, n_layer                                      &
   USE rad_pcf,     ONLY: i_err_fatal
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1,    ONLY: jprb, jpim
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength
 

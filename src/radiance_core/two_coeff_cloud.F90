@@ -34,7 +34,6 @@ SUBROUTINE two_coeff_cloud(ierr, control                                &
                      ip_direct_csr_scaling
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE def_control, ONLY: StrCtrl 
   USE two_coeff_mod, ONLY: two_coeff
 

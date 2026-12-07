@@ -34,7 +34,6 @@ SUBROUTINE rescale_continuum(control, n_profile, n_layer, i_continuum   &
   USE vectlib_mod, ONLY : rtor_v
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   IMPLICIT NONE
 

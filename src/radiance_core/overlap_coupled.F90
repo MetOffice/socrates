@@ -42,7 +42,6 @@ SUBROUTINE overlap_coupled(n_profile, n_layer, n_cloud_top              &
                      ip_region_strat
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   IMPLICIT NONE
 

@@ -49,8 +49,6 @@ use rad_pcf, only: i_normal, i_err_fatal
 use realtype_rd, only: RealK, RealExt
 use missing_data_mod, only: rmdi
 use map_sub_bands_mod, only: map_sub_bands
-use yomhook,  only: lhook, dr_hook
-use parkind1, only: jprb, jpim
 
 implicit none
 
@@ -636,8 +634,6 @@ use def_mcica, only: read_mcica_data
 use errormessagelength_mod, only: errormessagelength
 use ereport_mod, only: ereport
 use rad_pcf, only: i_normal, i_err_fatal
-use yomhook,  only: lhook, dr_hook
-use parkind1, only: jprb, jpim
 
 implicit none
 

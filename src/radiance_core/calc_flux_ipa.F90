@@ -61,7 +61,6 @@ SUBROUTINE calc_flux_ipa(ierr                                           &
                      ip_surf_alb_dir
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE copy_clr_full_mod, ONLY: copy_clr_full
   USE two_stream_mod, ONLY: two_stream
 

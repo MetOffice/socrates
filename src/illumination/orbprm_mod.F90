@@ -36,7 +36,6 @@ USE realtype_rd, ONLY: RealK
 USE rad_ccf, ONLY: pi
 USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
 USE vernier_timing_mod, ONLY: lprof_socrates
-USE parkind1, ONLY: jprb, jpim
 USE astro_constants_mod , ONLY:                                    &
     a, b, c, d, date_ve_dflt, e_dflt, f, g, gn_prcs_cnst, h,       &
     lin_rate_gn_prcs, lph_dflt, m, n_term_ecn_lph, n_term_gn_prcs, &

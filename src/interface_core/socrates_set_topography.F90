@@ -28,8 +28,6 @@ use errormessagelength_mod, only: errormessagelength
 use ereport_mod, only: ereport
 use rad_pcf, only: i_normal, i_err_fatal
 use missing_data_mod, only: rmdi
-use yomhook,  only: lhook, dr_hook
-use parkind1, only: jprb, jpim
 
 implicit none
 

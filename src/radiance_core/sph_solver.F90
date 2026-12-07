@@ -61,7 +61,6 @@ SUBROUTINE sph_solver(                                                  &
                      ip_trunc_adaptive
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE build_sph_matrix_mod, ONLY: build_sph_matrix
   USE cg_kappa_ms_mod, ONLY: cg_kappa_ms
   USE eval_uplm_mod, ONLY: eval_uplm

@@ -32,7 +32,6 @@ SUBROUTINE eig_sys(n_profile, ls_trunc, ms, n_red_eigensystem           &
   USE realtype_rd, ONLY: RealK
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE eigenvalue_tri_mod, ONLY: eigenvalue_tri
 
   IMPLICIT NONE

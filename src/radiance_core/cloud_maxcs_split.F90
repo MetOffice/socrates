@@ -28,7 +28,6 @@ SUBROUTINE cloud_maxcs_split(ierr, n_profile, n_layer, n_cloud_top      &
                      ip_cloud_type_strat
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength
   USE shell_sort_mod, ONLY: shell_sort

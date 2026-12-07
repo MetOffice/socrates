@@ -36,7 +36,6 @@ SUBROUTINE gauss_angle(n_profile, n_layer                               &
   USE gaussian_weight_pcf, ONLY : gauss_weight, gauss_point
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE monochromatic_ir_radiance_mod, ONLY: monochromatic_ir_radiance
 
   IMPLICIT NONE

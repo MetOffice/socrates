@@ -42,7 +42,6 @@ SUBROUTINE check_phf_term(ierr                                          &
                      ip_slingo_schrecker_ice, ip_ice_pade_2_phf
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength
 

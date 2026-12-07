@@ -101,7 +101,6 @@ SUBROUTINE solve_band_k_eqv_scl(ierr &
   USE vectlib_mod, ONLY: exp_v
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE augment_radiance_mod, ONLY: augment_radiance
   USE augment_tiled_radiance_mod, ONLY: augment_tiled_radiance
   USE mcica_sample_mod, ONLY: mcica_sample

@@ -42,7 +42,6 @@ SUBROUTINE augment_tiled_radiance(control, spectrum, radout             &
                      ip_surf_alb_dir, ip_two_stream
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength
 

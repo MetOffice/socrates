@@ -45,7 +45,6 @@ SUBROUTINE radiance_calc(control, dimen, spectrum, atm, cld, aer, bound, radout)
   USE errormessagelength_mod, ONLY: errormessagelength
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1,     ONLY: jprb, jpim
   USE ereport_mod,  ONLY: ereport
 
   USE def_planck, ONLY: StrPlanck, allocate_planck, deallocate_planck

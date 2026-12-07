@@ -15,10 +15,10 @@ MODULES_GENCORE = def_aer.f90 \
 		filenamelength_mod.f90 \
 		gas_list_pcf.f90 \
 		missing_data_mod.f90 \
-		parkind1.f90 \
 		rad_ccf.f90 \
 		rad_pcf.f90 \
 		realtype_rd.f90 \
 		socrates_ereport.f90 \
 		vectlib_mod.f90 \
-		yomhook.f90
+		vernier_mod.f90 \
+		vernier_timing_mod.f90 \

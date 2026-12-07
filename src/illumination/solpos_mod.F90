@@ -25,7 +25,6 @@ USE realtype_rd, ONLY: RealK
 USE rad_ccf, ONLY: pi
 USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
 USE vernier_timing_mod, ONLY: lprof_socrates
-USE parkind1, ONLY: jprb, jpim
 USE def_orbit, ONLY: StrOrbit, ip_smart, ip_mueller, ip_elements_user, &
   ip_elements_earth_fixed, ip_elements_earth_secular_variation, &
   ip_spin_user, ip_spin_earth_day, ip_spin_fixed_sun

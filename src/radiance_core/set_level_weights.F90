@@ -49,7 +49,6 @@ SUBROUTINE set_level_weights(i                                          &
   USE rad_pcf, ONLY: ip_infra_red, ip_solar
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
 
   IMPLICIT NONE
 

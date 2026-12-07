@@ -73,7 +73,6 @@ SUBROUTINE triple_column(ierr                                           &
                      ip_solver_triple_app_scat
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength
   USE column_solver_mod, ONLY: column_solver

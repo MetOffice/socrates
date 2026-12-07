@@ -35,7 +35,6 @@ SUBROUTINE triple_solar_source(control, bound                           &
   USE rad_pcf, ONLY: ip_direct_csr_scaling, ip_direct_noscaling,        &
                      ip_region_clear, ip_region_conv, ip_region_strat,  &
                      ip_scf_solar_down, ip_scf_solar_up
-  USE parkind1, ONLY: jprb, jpim
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
 

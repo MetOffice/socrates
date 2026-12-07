@@ -35,7 +35,6 @@ SUBROUTINE two_coeff(ierr, control                                      &
   USE vectlib_mod, ONLY : sqrt_v
   USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
   USE vernier_timing_mod, ONLY: lprof_socrates
-  USE parkind1, ONLY: jprb, jpim
   USE def_control, ONLY: StrCtrl
   USE solar_coefficient_basic_mod, ONLY: solar_coefficient_basic
   USE trans_source_coeff_mod, ONLY: trans_source_coeff
