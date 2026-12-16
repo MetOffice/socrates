@@ -36,8 +36,8 @@ SUBROUTINE mixed_solar_source(control, bound                            &
   USE def_bound,   ONLY: StrBound
   USE rad_pcf, ONLY: ip_direct_csr_scaling, ip_direct_noscaling,        &
                      ip_scf_solar_down, ip_scf_solar_up
-  USE parkind1, ONLY: jprb, jpim
-  USE yomhook, ONLY: lhook, dr_hook
+  USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
+  USE vernier_timing_mod, ONLY: lprof_socrates
 
   IMPLICIT NONE
 
@@ -145,14 +145,12 @@ SUBROUTINE mixed_solar_source(control, bound                            &
     , flux_direct_dir(nd_profile, 0: nd_layer)
 !       Direct flux using direct tau
 
-  INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-  INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-  REAL(KIND=jprb)               :: zhook_handle
+  INTEGER(KIND=vik) :: vnr_handle_1
 
   CHARACTER(LEN=*), PARAMETER :: RoutineName='MIXED_SOLAR_SOURCE'
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+  IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
 
 ! The clear and cloudy direct fluxes are calculated separately
 ! and added together to form the total direct flux.
@@ -393,7 +391,7 @@ SUBROUTINE mixed_solar_source(control, bound                            &
   END IF
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+  IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 END SUBROUTINE mixed_solar_source
 END MODULE mixed_solar_source_mod

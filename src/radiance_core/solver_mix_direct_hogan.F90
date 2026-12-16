@@ -33,8 +33,8 @@ SUBROUTINE solver_mix_direct_hogan(n_profile, n_layer, n_cloud_top      &
 
 
   USE realtype_rd, ONLY: RealK
-  USE yomhook, ONLY: lhook, dr_hook
-  USE parkind1, ONLY: jprb, jpim
+  USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
+  USE vernier_timing_mod, ONLY: lprof_socrates
 
   IMPLICIT NONE
 
@@ -147,14 +147,12 @@ SUBROUTINE solver_mix_direct_hogan(n_profile, n_layer, n_cloud_top      &
     , flux_up_2(nd_profile)
 !       Upward fluxes inside clouds just above I'th level
 
-  INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-  INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-  REAL(KIND=jprb)               :: zhook_handle
+  INTEGER(KIND=vik) :: vnr_handle_1
 
   CHARACTER(LEN=*), PARAMETER :: RoutineName='SOLVER_MIX_DIRECT_HOGAN'
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+  IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
 
 ! Upward elimination through the cloudy layers.
   DO i=n_layer+1, 1, -1
@@ -317,7 +315,7 @@ SUBROUTINE solver_mix_direct_hogan(n_profile, n_layer, n_cloud_top      &
   END DO
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+  IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 END SUBROUTINE solver_mix_direct_hogan
 END MODULE solver_mix_direct_hogan_mod

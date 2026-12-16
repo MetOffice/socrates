@@ -18,8 +18,6 @@
       USE realtype_rd, ONLY: RealK
       USE rad_ccf, ONLY: mol_weight_air
       USE gas_list_pcf, ONLY: molar_weight, ip_h2o
-      USE yomhook, ONLY: lhook, dr_hook
-      USE parkind1, ONLY: jprb, jpim
       IMPLICIT NONE
 !
 ! Purpose:
@@ -130,13 +128,6 @@
 !                         GROUP V/ VOL 4B METEOROLOGY. PHYSICAL AND
 !                         CHEMICAL PROPERTIES OF AIR, P35
 !
-
-      INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-      INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-      REAL(KIND=jprb)               :: zhook_handle
-
-      CHARACTER(LEN=*), PARAMETER :: RoutineName='QSAT_WAT'
-
 
 !  External subroutine calls: ------------------------------------------
 !     EXTERNAL None
@@ -485,8 +476,6 @@
      &0.244611E+05,0.245712E+05,0.246814E+05,0.247923E+05,0.249034E+05, &
      &0.250152E+05,0.250152E+05/
 
-      IF (lhook) CALL dr_hook(RoutineName,zhook_in,zhook_handle)
-
       REPSILON = molar_weight(ip_h2o)*1.0E-03_RealK / mol_weight_air
       ONE_MINUS_EPSILON = 1.0 - REPSILON
 
@@ -537,7 +526,6 @@
       END DO ! Npnts_do_1
 !$OMP END PARALLEL DO
 !
-      IF (lhook) CALL dr_hook(RoutineName,zhook_out,zhook_handle)
       RETURN
       END SUBROUTINE QSAT_WAT
 ! ======================================================================

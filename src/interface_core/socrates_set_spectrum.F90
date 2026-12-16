@@ -49,8 +49,8 @@ use rad_pcf, only: i_normal, i_err_fatal
 use realtype_rd, only: RealK, RealExt
 use missing_data_mod, only: rmdi
 use map_sub_bands_mod, only: map_sub_bands
-use yomhook,  only: lhook, dr_hook
-use parkind1, only: jprb, jpim
+use vernier_mod, only: vernier_start, vernier_stop, vik
+use vernier_timing_mod, only: lprof_socrates
 
 implicit none
 
@@ -91,12 +91,10 @@ integer :: ierr = i_normal
 character(len=errormessagelength) :: cmessage
 character(len=*), parameter :: RoutineName='SET_SPECTRUM'
 
-integer(kind=jpim), parameter :: zhook_in  = 0
-integer(kind=jpim), parameter :: zhook_out = 1
-real(kind=jprb)               :: zhook_handle
+INTEGER(KIND=vik) :: vnr_handle_1
 
 
-if (lhook) call dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
 
 nullify(spec)
 
@@ -164,7 +162,7 @@ else if (present(spectrum_name).or.present(spectrum)) then
   call map_sub_bands(spec)
 end if
 
-if (lhook) call dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 end subroutine set_spectrum
 
@@ -638,8 +636,8 @@ use def_mcica, only: read_mcica_data
 use errormessagelength_mod, only: errormessagelength
 use ereport_mod, only: ereport
 use rad_pcf, only: i_normal, i_err_fatal
-use yomhook,  only: lhook, dr_hook
-use parkind1, only: jprb, jpim
+use vernier_mod, only: vernier_start, vernier_stop, vik
+use vernier_timing_mod, only: lprof_socrates
 
 implicit none
 
@@ -658,12 +656,10 @@ integer :: ierr = i_normal
 character(len=errormessagelength) :: cmessage
 character(len=*), parameter :: RoutineName='SET_MCICA'
 
-integer(kind=jpim), parameter :: zhook_in  = 0
-integer(kind=jpim), parameter :: zhook_out = 1
-real(kind=jprb)               :: zhook_handle
+INTEGER(KIND=vik) :: vnr_handle_2
 
 
-if (lhook) call dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+IF (lprof_socrates) CALL vernier_start(vnr_handle_2, ModuleName//':'//RoutineName)
 
 nullify(sw_spec, lw_spec, mcica)
 
@@ -773,7 +769,7 @@ else if (present(lw_spectrum_name)) then
   end if
 end if
 
-if (lhook) call dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+IF (lprof_socrates) CALL vernier_stop(vnr_handle_2)
 
 end subroutine set_mcica
 

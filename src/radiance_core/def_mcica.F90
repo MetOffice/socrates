@@ -61,8 +61,8 @@ CONTAINS
 SUBROUTINE read_mcica_data(mcica_data, filename, sp_sw, sp_lw)
 
 USE def_spectrum, ONLY: StrSpecData
-USE yomhook, ONLY: lhook, dr_hook
-USE parkind1, ONLY: jprb, jpim
+USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
+USE vernier_timing_mod, ONLY: lprof_socrates
 USE ereport_mod, ONLY : ereport
 
 IMPLICIT NONE
@@ -80,12 +80,10 @@ CHARACTER (LEN=80) :: cmessage
 CHARACTER (LEN=80) :: line
 INTEGER            :: band, k, subcol
 
-INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-REAL(KIND=jprb)               :: zhook_handle
+INTEGER(KIND=vik) :: vnr_handle_1
 
 
-IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
 
 OPEN(UNIT=iu_mcd, FILE=filename, IOSTAT=icode, STATUS='OLD')
 IF (icode /= 0) THEN
@@ -199,7 +197,7 @@ END DO
 
 CLOSE(iu_mcd)
 
-IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 END SUBROUTINE read_mcica_data
 !------------------------------------------------------------------------------

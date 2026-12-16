@@ -25,8 +25,6 @@ SUBROUTINE set_moist_aerosol_properties(ierr                            &
 
   USE realtype_rd, ONLY: RealK
   USE rad_pcf
-  USE yomhook, ONLY: lhook, dr_hook
-  USE parkind1, ONLY: jprb, jpim
   USE ereport_mod, ONLY: ereport
 
   IMPLICIT NONE
@@ -94,14 +92,7 @@ SUBROUTINE set_moist_aerosol_properties(ierr                            &
     , mix_ratio_clr(nd_profile, nd_layer)
 !       Humidity mixing ratio of the clear-sky part of the grid-box
 
-  INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-  INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-  REAL(KIND=jprb)               :: zhook_handle
   CHARACTER (LEN=256)           :: cmessage
-  CHARACTER (LEN=*), PARAMETER  :: RoutineName = 'SET_MOIST_AEROSOL_PROPERTIES'
-
-
-  IF (lhook) CALL dr_hook(RoutineName,zhook_in,zhook_handle)
 
 ! Set up array of pointers to `include' the effects of humidity.
 ! Calculate the saturated mixing ratio.
@@ -168,8 +159,5 @@ SUBROUTINE set_moist_aerosol_properties(ierr                            &
          +INT(mean_rel_humidity(l, i)*(nhumidity_common-1))
     END DO
   END DO
-
-
-  IF (lhook) CALL dr_hook(RoutineName,zhook_out,zhook_handle)
 
 END SUBROUTINE set_moist_aerosol_properties

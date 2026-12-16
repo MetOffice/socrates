@@ -74,8 +74,8 @@ SUBROUTINE monochromatic_radiance_sph(ierr                              &
                      ip_cloud_mix_max, ip_cloud_mix_random,             &
                      ip_cloud_triple, ip_cloud_part_corr,               &
                      ip_cloud_part_corr_cnv, ip_cloud_column_max
-  USE yomhook, ONLY: lhook, dr_hook
-  USE parkind1, ONLY: jprb, jpim
+  USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
+  USE vernier_timing_mod, ONLY: lprof_socrates
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength
   USE calc_radiance_ipa_mod, ONLY: calc_radiance_ipa
@@ -326,14 +326,12 @@ SUBROUTINE monochromatic_radiance_sph(ierr                              &
 !       for the whole column
 
 
-  INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-  INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-  REAL(KIND=jprb)               :: zhook_handle
+  INTEGER(KIND=vik) :: vnr_handle_1
   CHARACTER (LEN=errormessagelength)           :: cmessage
   CHARACTER (LEN=*), PARAMETER  :: RoutineName = 'MONOCHROMATIC_RADIANCE_SPH'
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+  IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
 
 ! Split the method of solution according to the cloud scheme.
   IF (i_cloud == ip_cloud_clear) THEN
@@ -517,7 +515,7 @@ SUBROUTINE monochromatic_radiance_sph(ierr                              &
   END IF
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+  IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 END SUBROUTINE monochromatic_radiance_sph
 END MODULE monochromatic_radiance_sph_mod

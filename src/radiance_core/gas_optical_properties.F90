@@ -22,8 +22,8 @@ SUBROUTINE gas_optical_properties(n_profile, n_layer                    &
 
 
   USE realtype_rd, ONLY: RealK
-  USE yomhook, ONLY: lhook, dr_hook
-  USE parkind1, ONLY: jprb, jpim
+  USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
+  USE vernier_timing_mod, ONLY: lprof_socrates
 
   IMPLICIT NONE
 
@@ -67,14 +67,12 @@ SUBROUTINE gas_optical_properties(n_profile, n_layer                    &
     , j, k_inner
 !       Loop variable
 
-  INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-  INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-  REAL(KIND=jprb)               :: zhook_handle
+  INTEGER(KIND=vik) :: vnr_handle_1
 
   CHARACTER(LEN=*), PARAMETER :: RoutineName='GAS_OPTICAL_PROPERTIES'
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+  IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
 
 ! Calculate the absorption for the first gas and add on the rest.
   !$acc parallel loop gang vector collapse(3)
@@ -95,7 +93,7 @@ SUBROUTINE gas_optical_properties(n_profile, n_layer                    &
   END DO
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+  IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 END SUBROUTINE gas_optical_properties
 END MODULE gas_optical_properties_mod

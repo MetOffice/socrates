@@ -24,8 +24,8 @@ SUBROUTINE rescale_phase_fnc(n_profile                                  &
 
 
   USE realtype_rd, ONLY: RealK
-  USE yomhook, ONLY: lhook, dr_hook
-  USE parkind1, ONLY: jprb, jpim
+  USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
+  USE vernier_timing_mod, ONLY: lprof_socrates
 
   IMPLICIT NONE
 
@@ -108,14 +108,12 @@ SUBROUTINE rescale_phase_fnc(n_profile                                  &
       peak(nd_profile)
 !       Forward scattering peak
 
-  INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-  INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-  REAL(KIND=jprb)               :: zhook_handle
+  INTEGER(KIND=vik) :: vnr_handle_1
 
   CHARACTER(LEN=*), PARAMETER :: RoutineName='RESCALE_PHASE_FNC'
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+  IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
 
   DO k=1, n_order_phase
     DO i=i_layer_first, i_layer_last
@@ -168,7 +166,7 @@ SUBROUTINE rescale_phase_fnc(n_profile                                  &
   END IF
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+  IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 END SUBROUTINE rescale_phase_fnc
 END MODULE rescale_phase_fnc_mod

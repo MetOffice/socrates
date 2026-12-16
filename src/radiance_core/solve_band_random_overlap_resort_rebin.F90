@@ -98,8 +98,8 @@ SUBROUTINE solve_band_random_overlap_resort_rebin(ierr                         &
   USE def_spherical_geometry, ONLY: StrSphGeo
   USE rad_pcf, ONLY: ip_solar, ip_infra_red, ip_spherical_harmonic,            &
                      ip_two_stream, ip_ir_gauss
-  USE yomhook, ONLY: lhook, dr_hook
-  USE parkind1, ONLY: jprb, jpim
+  USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
+  USE vernier_timing_mod, ONLY: lprof_socrates
   USE augment_radiance_mod, ONLY: augment_radiance
   USE augment_tiled_radiance_mod, ONLY: augment_tiled_radiance
   USE calc_gauss_weight_90_mod, ONLY: calc_gauss_weight_90
@@ -532,15 +532,13 @@ SUBROUTINE solve_band_random_overlap_resort_rebin(ierr                         &
       contrib_funcf_part(nd_flux_profile, nd_layer)
 !       Contribution (or weighting) function
 
-  INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-  INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-  REAL(KIND=jprb)               :: zhook_handle
+  INTEGER(KIND=vik) :: vnr_handle_1
   
   CHARACTER(LEN=*), PARAMETER :: RoutineName                                   &
     = 'SOLVE_BAND_RANDOM_OVERLAP_RESORT_REBIN'
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+  IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
   
 ! Set target weights using Gaussian quadrature
   n_esft_red = n_esft_red_in
@@ -548,7 +546,7 @@ SUBROUTINE solve_band_random_overlap_resort_rebin(ierr                         &
     IF (control%l_map_sub_bands) THEN
       ! Not compatible with sub-band mapping
       ierr = 1
-      IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+      IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
       RETURN
     END IF
     CALL calc_gauss_weight_90(ierr, n_esft_red,                                &
@@ -839,7 +837,7 @@ SUBROUTINE solve_band_random_overlap_resort_rebin(ierr                         &
     
   END DO
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+  IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 END SUBROUTINE solve_band_random_overlap_resort_rebin
 END MODULE solve_band_random_overlap_resort_rebin_mod

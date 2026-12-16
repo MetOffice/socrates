@@ -32,8 +32,8 @@ SUBROUTINE solver_triple(n_profile, n_layer, n_cloud_top                &
 
 
   USE realtype_rd, ONLY: RealK
-  USE yomhook, ONLY: lhook, dr_hook
-  USE parkind1, ONLY: jprb, jpim
+  USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
+  USE vernier_timing_mod, ONLY: lprof_socrates
 
   IMPLICIT NONE
 
@@ -208,14 +208,12 @@ SUBROUTINE solver_triple(n_profile, n_layer, n_cloud_top                &
     , flux_up_3(nd_profile)
 !       Upward fluxes inside clouds just above i'th level
 
-  INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-  INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-  REAL(KIND=jprb)               :: zhook_handle
+  INTEGER(KIND=vik) :: vnr_handle_1
 
   CHARACTER(LEN=*), PARAMETER :: RoutineName='SOLVER_TRIPLE'
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+  IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
 
 ! This routine is specific to cases of three regions and it is
 ! assumed that 1 represents clear skies, 2 represents startiform
@@ -507,7 +505,7 @@ SUBROUTINE solver_triple(n_profile, n_layer, n_cloud_top                &
   END DO
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+  IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 END SUBROUTINE solver_triple
 END MODULE solver_triple_mod

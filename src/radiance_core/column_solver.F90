@@ -40,8 +40,8 @@ SUBROUTINE column_solver(ierr, control, bound, sph_common, sph_comp     &
   USE rad_pcf, ONLY: i_err_fatal, ip_solar, ip_no_scatter_abs,          &
                      ip_no_scatter_ext, ip_solver_pentadiagonal,        &
                      ip_solver_homogen_direct
-  USE yomhook, ONLY: lhook, dr_hook
-  USE parkind1, ONLY: jprb, jpim
+  USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
+  USE vernier_timing_mod, ONLY: lprof_socrates
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength
   USE band_solver_mod, ONLY: band_solver
@@ -147,14 +147,12 @@ SUBROUTINE column_solver(ierr, control, bound, sph_common, sph_comp     &
     , work_1(nd_profile, 2*nd_layer+2)
 !       Working array for solver
 
-  INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-  INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-  REAL(KIND=jprb)               :: zhook_handle
+  INTEGER(KIND=vik) :: vnr_handle_1
   CHARACTER (LEN=errormessagelength)           :: cmessage
   CHARACTER (LEN=*), PARAMETER  :: RoutineName = 'COLUMN_SOLVER'
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+  IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
 
 ! The source functions only need to be recalculated in the visible.
   IF (isolir == ip_solar) THEN
@@ -243,7 +241,7 @@ SUBROUTINE column_solver(ierr, control, bound, sph_common, sph_comp     &
   END IF
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+  IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 END SUBROUTINE column_solver
 END MODULE column_solver_mod

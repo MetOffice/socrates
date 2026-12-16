@@ -32,8 +32,8 @@ SUBROUTINE calc_top_rad(n_profile, tau                                  &
 
   USE realtype_rd, ONLY: RealK
   USE rad_ccf, ONLY: pi
-  USE yomhook, ONLY: lhook, dr_hook
-  USE parkind1, ONLY: jprb, jpim
+  USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
+  USE vernier_timing_mod, ONLY: lprof_socrates
 
   IMPLICIT NONE
 
@@ -103,14 +103,12 @@ SUBROUTINE calc_top_rad(n_profile, tau                                  &
       tau_c(nd_profile, nd_viewing_level)
 !       Cumulative optical depths to the viewing level
 
-  INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-  INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-  REAL(KIND=jprb)               :: zhook_handle
+  INTEGER(KIND=vik) :: vnr_handle_1
 
   CHARACTER(LEN=*), PARAMETER :: RoutineName='CALC_TOP_RAD'
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+  IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
 
 ! Calculate the cumulative optical depth from the
 ! top of the atmosphere to each viewing level.
@@ -151,7 +149,7 @@ SUBROUTINE calc_top_rad(n_profile, tau                                  &
   END DO
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+  IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 END SUBROUTINE calc_top_rad
 END MODULE calc_top_rad_mod

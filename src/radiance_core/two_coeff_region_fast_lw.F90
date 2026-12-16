@@ -29,8 +29,8 @@ SUBROUTINE two_coeff_region_fast_lw(ierr                                &
 
   USE realtype_rd, ONLY: RealK
   USE rad_pcf, ONLY: i_err_fatal, ip_infra_red, ip_region_clear
-  USE yomhook, ONLY: lhook, dr_hook
-  USE parkind1, ONLY: jprb, jpim
+  USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
+  USE vernier_timing_mod, ONLY: lprof_socrates
   USE ereport_mod, ONLY: ereport
   USE errormessagelength_mod, ONLY: errormessagelength
   USE two_coeff_fast_lw_mod, ONLY: two_coeff_fast_lw
@@ -137,14 +137,12 @@ SUBROUTINE two_coeff_region_fast_lw(ierr                                &
     , tmp_inv(nd_profile)
 !       Temporary work array
 
-  INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
-  INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
-  REAL(KIND=jprb)               :: zhook_handle
+  INTEGER(KIND=vik) :: vnr_handle_1
   CHARACTER (LEN=errormessagelength)           :: cmessage
   CHARACTER (LEN=*), PARAMETER  :: RoutineName = 'TWO_COEFF_REGION_FAST_LW'
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+  IF (lprof_socrates) CALL vernier_start(vnr_handle_1, ModuleName//':'//RoutineName)
 
 ! This routine should not be used outside the IR.
   IF (isolir /= ip_infra_red) THEN
@@ -294,7 +292,7 @@ SUBROUTINE two_coeff_region_fast_lw(ierr                                &
   END DO
 
 
-  IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
+  IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
 
 END SUBROUTINE two_coeff_region_fast_lw
 END MODULE two_coeff_region_fast_lw_mod
