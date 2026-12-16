@@ -60,6 +60,8 @@ subroutine cloud_gen(nd_layer, cloud_top, n_layer, nd_profile, il1, il2, &
 
 use realtype_rd, only: RealK
 use ereport_mod, only: ereport
+use vernier_mod, only: vernier_start, vernier_stop, vik
+use vernier_timing_mod, only: lprof_socrates
 
 implicit none
 

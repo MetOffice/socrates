@@ -18,8 +18,6 @@
       USE realtype_rd, ONLY: RealK
       USE rad_ccf, ONLY: mol_weight_air
       USE gas_list_pcf, ONLY: molar_weight, ip_h2o
-      USE vernier_mod, ONLY: vernier_start, vernier_stop, vik
-      USE vernier_timing_mod, ONLY: lprof_socrates
       IMPLICIT NONE
 !
 ! Purpose:
@@ -130,11 +128,6 @@
 !                         GROUP V/ VOL 4B METEOROLOGY. PHYSICAL AND
 !                         CHEMICAL PROPERTIES OF AIR, P35
 !
-
-      INTEGER(KIND=vik) :: vnr_handle_1
-
-      CHARACTER(LEN=*), PARAMETER :: RoutineName='QSAT_WAT'
-
 
 !  External subroutine calls: ------------------------------------------
 !     EXTERNAL None
@@ -483,8 +476,6 @@
      &0.244611E+05,0.245712E+05,0.246814E+05,0.247923E+05,0.249034E+05, &
      &0.250152E+05,0.250152E+05/
 
-      IF (lprof_socrates) CALL vernier_start(vnr_handle_1, RoutineName)
-
       REPSILON = molar_weight(ip_h2o)*1.0E-03_RealK / mol_weight_air
       ONE_MINUS_EPSILON = 1.0 - REPSILON
 
@@ -535,7 +526,6 @@
       END DO ! Npnts_do_1
 !$OMP END PARALLEL DO
 !
-      IF (lprof_socrates) CALL vernier_stop(vnr_handle_1)
       RETURN
       END SUBROUTINE QSAT_WAT
 ! ======================================================================

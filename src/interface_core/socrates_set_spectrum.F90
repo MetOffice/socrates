@@ -49,6 +49,8 @@ use rad_pcf, only: i_normal, i_err_fatal
 use realtype_rd, only: RealK, RealExt
 use missing_data_mod, only: rmdi
 use map_sub_bands_mod, only: map_sub_bands
+use vernier_mod, only: vernier_start, vernier_stop, vik
+use vernier_timing_mod, only: lprof_socrates
 
 implicit none
 
@@ -634,6 +636,8 @@ use def_mcica, only: read_mcica_data
 use errormessagelength_mod, only: errormessagelength
 use ereport_mod, only: ereport
 use rad_pcf, only: i_normal, i_err_fatal
+use vernier_mod, only: vernier_start, vernier_stop, vik
+use vernier_timing_mod, only: lprof_socrates
 
 implicit none
 

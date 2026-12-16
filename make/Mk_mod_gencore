@@ -21,4 +21,4 @@ MODULES_GENCORE = def_aer.f90 \
 		socrates_ereport.f90 \
 		vectlib_mod.f90 \
 		vernier_mod.f90 \
-		vernier_timing_mod.f90 \
+		vernier_timing_mod.f90

@@ -28,6 +28,8 @@ use errormessagelength_mod, only: errormessagelength
 use ereport_mod, only: ereport
 use rad_pcf, only: i_normal, i_err_fatal
 use missing_data_mod, only: rmdi
+use vernier_mod, only: vernier_start, vernier_stop, vik
+use vernier_timing_mod, only: lprof_socrates
 
 implicit none
 
