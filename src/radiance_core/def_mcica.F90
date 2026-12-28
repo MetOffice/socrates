@@ -8,7 +8,12 @@
 !
 ! Description:
 !   This module contains the declaration of the structure
-!   used to store MCICA data in the radiation code.
+!   used to store MCICA data in the radiation code, and serial
+!   routines to pack it into plain integer and real arrays and unpack
+!   it again (see pack_spectrum in def_spectrum).
+!
+! CAUTION - A new component of StrMcica must be added to
+!           deallocate_mcica_data and the walker mcica_pack_walk.
 !
 !------------------------------------------------------------------------------
 MODULE def_mcica
@@ -25,6 +30,12 @@ INTEGER, PARAMETER :: ip_mcica_single_sampling = 1
 ! Each k-term "sees" a single sub-column
 INTEGER, PARAMETER :: ip_mcica_optimal_sampling = 2
 ! Each k-term "sees" an optimal number of sub-columns
+
+INTEGER, PARAMETER, PRIVATE :: ip_mcica_pack_version = 1
+! Version of the packed McICA layout: increase it whenever
+! mcica_pack_walk changes
+
+PRIVATE :: mcica_pack_walk
 
 TYPE StrMcica
   INTEGER :: n_subcol_gen = 0
@@ -221,6 +232,152 @@ IF (ALLOCATED(mcica_data%lw_subcol_reorder_single)) &
    DEALLOCATE(mcica_data%lw_subcol_reorder_single)
 
 END SUBROUTINE deallocate_mcica_data
+!------------------------------------------------------------------------------
+SUBROUTINE pack_mcica_data(mcica_data, mcica_int, mcica_real)
+
+! Pack McICA data into plain integer and real arrays (serial).
+
+USE def_spectrum, ONLY: StrSpecPack, spec_pack_begin, spec_pack_end, &
+                        ip_spec_pack_count, ip_spec_pack_fill
+USE yomhook, ONLY: lhook, dr_hook
+USE parkind1, ONLY: jprb, jpim
+
+IMPLICIT NONE
+
+TYPE (StrMcica), INTENT(INOUT) :: mcica_data
+!   McICA data to pack (not changed)
+INTEGER, ALLOCATABLE, INTENT(OUT) :: mcica_int(:)
+!   Packed integers
+REAL (RealK), ALLOCATABLE, INTENT(OUT) :: mcica_real(:)
+!   Packed reals
+
+TYPE (StrSpecPack) :: pb
+CHARACTER (LEN=*), PARAMETER :: RoutineName = 'PACK_MCICA_DATA'
+
+INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
+INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
+REAL(KIND=jprb)               :: zhook_handle
+
+IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName, zhook_in, zhook_handle)
+
+! First pass: count the sizes of the packed arrays.
+CALL spec_pack_begin(pb, ip_spec_pack_count)
+CALL mcica_pack_walk(pb, mcica_data)
+ALLOCATE(pb%ints(pb%n_int))
+ALLOCATE(pb%reals(pb%n_real))
+ALLOCATE(pb%logs(0))
+
+! Second pass: fill them.
+CALL spec_pack_begin(pb, ip_spec_pack_fill)
+CALL mcica_pack_walk(pb, mcica_data)
+CALL spec_pack_end(pb, RoutineName)
+
+CALL MOVE_ALLOC(pb%ints, mcica_int)
+CALL MOVE_ALLOC(pb%reals, mcica_real)
+
+IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName, zhook_out, zhook_handle)
+
+END SUBROUTINE pack_mcica_data
+!------------------------------------------------------------------------------
+SUBROUTINE unpack_mcica_data(mcica_data, mcica_int, mcica_real)
+
+! Rebuild McICA data from the arrays made by pack_mcica_data.
+! Any existing contents of mcica_data are replaced.
+
+USE def_spectrum, ONLY: StrSpecPack, spec_pack_begin, spec_pack_end, &
+                        ip_spec_pack_unpack
+USE ereport_mod, ONLY: ereport
+USE errormessagelength_mod, ONLY: errormessagelength
+USE rad_pcf, ONLY: i_err_fatal
+USE yomhook, ONLY: lhook, dr_hook
+USE parkind1, ONLY: jprb, jpim
+
+IMPLICIT NONE
+
+TYPE (StrMcica), INTENT(INOUT) :: mcica_data
+!   McICA data to fill
+INTEGER, INTENT(IN) :: mcica_int(:)
+!   Packed integers
+REAL (RealK), INTENT(IN) :: mcica_real(:)
+!   Packed reals
+
+TYPE (StrSpecPack) :: pb
+INTEGER :: ierr
+CHARACTER (LEN=errormessagelength) :: cmessage
+CHARACTER (LEN=*), PARAMETER :: RoutineName = 'UNPACK_MCICA_DATA'
+
+INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
+INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
+REAL(KIND=jprb)               :: zhook_handle
+
+IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName, zhook_in, zhook_handle)
+
+! Check the header before touching mcica_data.
+IF (SIZE(mcica_int) < 1) THEN
+  ierr = i_err_fatal
+  cmessage = 'Packed McICA data has no integers: check that the ' // &
+    'full arrays from pack_mcica_data (get_mcica) were passed on.'
+  CALL ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+END IF
+IF (mcica_int(1) /= ip_mcica_pack_version) THEN
+  ierr = i_err_fatal
+  WRITE(cmessage, '(2(A,I0),A)') 'Packed McICA data has layout ' // &
+    'version ', mcica_int(1), ', this SOCRATES expects ', &
+    ip_mcica_pack_version, ': pack and unpack with the same SOCRATES ' // &
+    'version.'
+  CALL ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+END IF
+
+CALL deallocate_mcica_data(mcica_data)
+
+ALLOCATE(pb%ints(SIZE(mcica_int)))
+ALLOCATE(pb%reals(SIZE(mcica_real)))
+ALLOCATE(pb%logs(0))
+pb%ints = mcica_int
+pb%reals = mcica_real
+
+CALL spec_pack_begin(pb, ip_spec_pack_unpack)
+CALL mcica_pack_walk(pb, mcica_data)
+CALL spec_pack_end(pb, RoutineName)
+
+IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName, zhook_out, zhook_handle)
+
+END SUBROUTINE unpack_mcica_data
+!------------------------------------------------------------------------------
+SUBROUTINE mcica_pack_walk(pb, mcica_data)
+
+! Visit every component of the McICA data in a fixed order, counting,
+! packing or unpacking it according to pb%i_mode. Every component of
+! StrMcica must appear here exactly once.
+
+USE def_spectrum, ONLY: StrSpecPack, spec_pack_field
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+TYPE (StrMcica), INTENT(INOUT) :: mcica_data
+!   McICA data to pack or fill
+
+INTEGER :: i_version
+
+! Header (checked by unpack_mcica_data before the walk)
+i_version = ip_mcica_pack_version
+CALL spec_pack_field(pb, i_version)
+
+CALL spec_pack_field(pb, mcica_data%n_subcol_gen)
+CALL spec_pack_field(pb, mcica_data%n_subcol_req_single)
+CALL spec_pack_field(pb, mcica_data%n_subcol_req_optimal)
+CALL spec_pack_field(pb, mcica_data%ipph)
+CALL spec_pack_field(pb, mcica_data%n1)
+CALL spec_pack_field(pb, mcica_data%n2)
+CALL spec_pack_field(pb, mcica_data%lw_subcol_reorder_single)
+CALL spec_pack_field(pb, mcica_data%lw_subcol_reorder_optimal)
+CALL spec_pack_field(pb, mcica_data%sw_subcol_k)
+CALL spec_pack_field(pb, mcica_data%lw_subcol_k)
+CALL spec_pack_field(pb, mcica_data%xcw)
+
+END SUBROUTINE mcica_pack_walk
 !------------------------------------------------------------------------------
 
 END MODULE def_mcica

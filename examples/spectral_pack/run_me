@@ -1,0 +1,63 @@
+#!/bin/bash
+# Test serial packing of spectral and McICA data (get_spectrum /
+# set_spectrum and get_mcica / set_mcica with packed arrays), as used by
+# host models that read the files on one process and send the data to
+# the others. Each case checks that unpacking and re-packing gives
+# bit-identical data; the sw/lw cases also check that runes gives
+# bit-identical fluxes with the original and the unpacked spectrum.
+#
+# Optional: set SOCRATES_SPECTRAL_DIR to a socrates-spectral clone to
+# also test an exoplanet spectral file.
+
+if [ ! $RAD_DATA ] ; then
+  echo "RAD_DATA not set: run from the SOCRATES environment (set_rad_env)."
+  exit 1
+fi
+
+SPEC=$RAD_DATA/spectra
+ierr=0
+
+run_case () {
+  echo "spectral_pack_driver $*"
+  spectral_pack_driver "$@" || { echo "FAILED: $*"; ierr=1; }
+}
+
+# GA9 and GA7 spectral files, including runes calls with the unpacked copy
+# (GA9 SW also contains spectral variability data with 0-based bounds)
+run_case spectrum $SPEC/ga9/sp_sw_ga9 sw
+run_case spectrum $SPEC/ga9/sp_lw_ga9 lw
+run_case spectrum $SPEC/ga9/sp_sw_cloud9 sw
+run_case spectrum $SPEC/ga9/sp_lw_cloud9 lw
+run_case spectrum $SPEC/ga7/sp_sw_ga7 sw
+run_case spectrum $SPEC/ga7/sp_lw_ga7 lw
+run_case spectrum $SPEC/ga7_ref/sp_sw_260_jm2
+run_case spectrum $SPEC/ga7_ref/sp_lw_300_jm2
+
+# Sun-Edwards-Slingo files (num_ref_p is 1 x nd_band)
+run_case spectrum $SPEC/ses2/ses_sw_jm1_1
+run_case spectrum $SPEC/ses2/ses_lw_jm1_1
+
+# Look-up table k-terms (p-T and temperature look-up tables)
+run_case spectrum $SPEC/dev/sp_lw_9_jm3
+run_case spectrum ../sp_uv/sp_411rd_photol
+
+# Photolysis data and sub-band mapping
+run_case spectrum ../sp_uv/sp_uv_photol
+
+# McICA data attached to GA9 spectra
+run_case mcica $SPEC/ga9/mcica_data $SPEC/ga9/sp_sw_ga9 $SPEC/ga9/sp_lw_ga9
+
+# Exoplanet spectral file from socrates-spectral (optional)
+if [ $SOCRATES_SPECTRAL_DIR ] ; then
+  run_case spectrum $SOCRATES_SPECTRAL_DIR/gj1214b/sp_sw_32_bd_gj1214_1x
+  run_case spectrum $SOCRATES_SPECTRAL_DIR/gj1214b/sp_lw_32_bd_gj1214_1x
+else
+  echo "SOCRATES_SPECTRAL_DIR not set: skipping the exoplanet case"
+fi
+
+if [ $ierr -gt 0 ] ; then
+  exit 1
+else
+  echo OK
+  exit 0
+fi
