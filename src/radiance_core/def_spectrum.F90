@@ -8,11 +8,20 @@
 !
 ! Description:
 !   This module contains the heirarchical declaration of structures
-!   of spectral data.
+!   of spectral data, and serial routines to pack a spectrum into
+!   plain integer, real and logical arrays and unpack it again (so that
+!   a host model can read a spectral file on one process and send the
+!   data to the others with its own communication library).
 !
 !------------------------------------------------------------------------------
-! CAUTION - Any changes made to this routine need to be mirrored in the
-!           setup_spectra_mod module in the UM.
+! CAUTION - A new component of StrSpecData (or of its sub-types) must be
+!           added to allocate_spectrum, deallocate_spectrum and the
+!           pack/unpack walker spec_pack_walk below. The packed layout
+!           is self-describing (allocation status and bounds of each
+!           array are stored), so host models that use pack_spectrum /
+!           unpack_spectrum need no changes. The UM's own broadcast in
+!           setup_spectra_mod must be updated by hand until it adopts
+!           these routines.
 !------------------------------------------------------------------------------
 MODULE def_spectrum
 
@@ -20,6 +29,7 @@ USE realtype_rd, ONLY: RealK
 
 IMPLICIT NONE
 
+CHARACTER (LEN=*), PARAMETER, PRIVATE :: ModuleName = 'DEF_SPECTRUM'
 
 INTEGER, PARAMETER :: n_dim = 42
 !   Number of dimensions in StrSpecDim
@@ -513,6 +523,54 @@ TYPE StrSpecData
   TYPE (StrSpecPhotol)            :: Photol
   TYPE (StrSpecMap)               :: Map
 END TYPE StrSpecData
+
+
+! Packing of spectral data into plain arrays (pack_spectrum and
+! unpack_spectrum; also used by def_mcica for McICA data).
+INTEGER, PARAMETER :: ip_spec_pack_version = 1
+!   Version of the packed layout: increase it whenever spec_pack_walk
+!   changes, so that data packed by another version is rejected
+INTEGER, PARAMETER :: ip_spec_pack_count  = 0
+!   Packing mode: count the sizes of the packed arrays
+INTEGER, PARAMETER :: ip_spec_pack_fill   = 1
+!   Packing mode: fill the packed arrays
+INTEGER, PARAMETER :: ip_spec_pack_unpack = 2
+!   Packing mode: unpack the packed arrays into the structure
+
+INTEGER, PARAMETER, PRIVATE :: ip_type_int  = 1
+INTEGER, PARAMETER, PRIVATE :: ip_type_real = 2
+INTEGER, PARAMETER, PRIVATE :: ip_type_log  = 3
+!   Types of packed array
+
+TYPE StrSpecPack
+  INTEGER :: i_mode = ip_spec_pack_count
+!   Packing mode (ip_spec_pack_count, _fill or _unpack)
+  INTEGER :: n_int = 0
+!   Number of integers packed or unpacked so far
+  INTEGER :: n_real = 0
+!   Number of reals packed or unpacked so far
+  INTEGER :: n_log = 0
+!   Number of logicals packed or unpacked so far
+  INTEGER, ALLOCATABLE      :: ints(:)
+!   Packed integers
+  REAL (RealK), ALLOCATABLE :: reals(:)
+!   Packed reals
+  LOGICAL, ALLOCATABLE      :: logs(:)
+!   Packed logicals
+END TYPE StrSpecPack
+
+INTERFACE spec_pack_field
+  MODULE PROCEDURE spec_pack_int0, spec_pack_int1, spec_pack_int2, &
+                   spec_pack_int3, spec_pack_real0, spec_pack_real1, &
+                   spec_pack_real2, spec_pack_real3, spec_pack_real4, &
+                   spec_pack_real5, spec_pack_log0, spec_pack_log1
+END INTERFACE spec_pack_field
+
+PRIVATE :: spec_pack_int0, spec_pack_int1, spec_pack_int2, &
+           spec_pack_int3, spec_pack_real0, spec_pack_real1, &
+           spec_pack_real2, spec_pack_real3, spec_pack_real4, &
+           spec_pack_real5, spec_pack_log0, spec_pack_log1, &
+           spec_pack_next, spec_pack_alloc_info, spec_pack_walk
 
 
 CONTAINS
@@ -1573,6 +1631,978 @@ IF (ALLOCATED(Sp%Basic%l_present)) &
    DEALLOCATE(Sp%Basic%l_present)
 
 END SUBROUTINE deallocate_spectrum
+!------------------------------------------------------------------------------
+SUBROUTINE pack_spectrum(Sp, sp_int, sp_real, sp_log)
+
+! Pack a spectrum into plain integer, real and logical arrays.
+!
+! The packed arrays are self-describing: they record the allocation
+! status and the bounds of every array component, so unpack_spectrum
+! rebuilds an identical spectrum without re-reading the spectral file
+! or repeating its post-processing. Serial: no communication or I/O.
+
+USE yomhook, ONLY: lhook, dr_hook
+USE parkind1, ONLY: jprb, jpim
+
+IMPLICIT NONE
+
+TYPE (StrSpecData), INTENT(INOUT) :: Sp
+!   Spectrum to pack (INOUT: absent arrays are allocated and the
+!   allocation counts recomputed by allocate_spectrum first)
+INTEGER, ALLOCATABLE, INTENT(OUT) :: sp_int(:)
+!   Packed integers
+REAL (RealK), ALLOCATABLE, INTENT(OUT) :: sp_real(:)
+!   Packed reals
+LOGICAL, ALLOCATABLE, INTENT(OUT) :: sp_log(:)
+!   Packed logicals
+
+TYPE (StrSpecPack) :: pb
+CHARACTER (LEN=*), PARAMETER :: RoutineName = 'PACK_SPECTRUM'
+
+INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
+INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
+REAL(KIND=jprb)               :: zhook_handle
+
+IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName, zhook_in, zhook_handle)
+
+CALL allocate_spectrum(Sp)
+
+! First pass: count the sizes of the packed arrays.
+CALL spec_pack_begin(pb, ip_spec_pack_count)
+CALL spec_pack_walk(pb, Sp)
+ALLOCATE(pb%ints(pb%n_int))
+ALLOCATE(pb%reals(pb%n_real))
+ALLOCATE(pb%logs(pb%n_log))
+
+! Second pass: fill them.
+CALL spec_pack_begin(pb, ip_spec_pack_fill)
+CALL spec_pack_walk(pb, Sp)
+CALL spec_pack_end(pb, RoutineName)
+
+CALL MOVE_ALLOC(pb%ints, sp_int)
+CALL MOVE_ALLOC(pb%reals, sp_real)
+CALL MOVE_ALLOC(pb%logs, sp_log)
+
+IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName, zhook_out, zhook_handle)
+
+END SUBROUTINE pack_spectrum
+!------------------------------------------------------------------------------
+SUBROUTINE unpack_spectrum(Sp, sp_int, sp_real, sp_log)
+
+! Rebuild a spectrum from the arrays made by pack_spectrum.
+!
+! Any existing contents of Sp are replaced. The arrays must have been
+! packed by the same version of SOCRATES (checked from the header).
+
+USE ereport_mod, ONLY: ereport
+USE errormessagelength_mod, ONLY: errormessagelength
+USE rad_pcf, ONLY: i_err_fatal
+USE yomhook, ONLY: lhook, dr_hook
+USE parkind1, ONLY: jprb, jpim
+
+IMPLICIT NONE
+
+TYPE (StrSpecData), INTENT(INOUT) :: Sp
+!   Spectrum to fill
+INTEGER, INTENT(IN) :: sp_int(:)
+!   Packed integers
+REAL (RealK), INTENT(IN) :: sp_real(:)
+!   Packed reals
+LOGICAL, INTENT(IN) :: sp_log(:)
+!   Packed logicals
+
+TYPE (StrSpecPack) :: pb
+INTEGER :: ierr
+CHARACTER (LEN=errormessagelength) :: cmessage
+CHARACTER (LEN=*), PARAMETER :: RoutineName = 'UNPACK_SPECTRUM'
+
+INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
+INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
+REAL(KIND=jprb)               :: zhook_handle
+
+IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName, zhook_in, zhook_handle)
+
+! Check the header before touching Sp.
+IF (SIZE(sp_int) < 2) THEN
+  ierr = i_err_fatal
+  WRITE(cmessage, '(A,I0,A)') 'Packed spectrum has only ', SIZE(sp_int), &
+    ' integers: check that the full arrays from pack_spectrum ' // &
+    '(get_spectrum) were passed on.'
+  CALL ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+END IF
+IF (sp_int(1) /= ip_spec_pack_version .OR. sp_int(2) /= n_dim) THEN
+  ierr = i_err_fatal
+  WRITE(cmessage, '(4(A,I0),A)') 'Packed spectrum has layout version ', &
+    sp_int(1), ' and n_dim ', sp_int(2), ', this SOCRATES expects ', &
+    ip_spec_pack_version, ' and ', n_dim, ': pack and unpack with ' // &
+    'the same SOCRATES version.'
+  CALL ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+END IF
+
+CALL deallocate_spectrum(Sp)
+
+ALLOCATE(pb%ints(SIZE(sp_int)))
+ALLOCATE(pb%reals(SIZE(sp_real)))
+ALLOCATE(pb%logs(SIZE(sp_log)))
+pb%ints = sp_int
+pb%reals = sp_real
+pb%logs = sp_log
+
+CALL spec_pack_begin(pb, ip_spec_pack_unpack)
+CALL spec_pack_walk(pb, Sp)
+CALL spec_pack_end(pb, RoutineName)
+
+! Recompute the allocation counts (all arrays are allocated already).
+CALL allocate_spectrum(Sp)
+
+IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName, zhook_out, zhook_handle)
+
+END SUBROUTINE unpack_spectrum
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_begin(pb, i_mode)
+
+! Start a packing pass: set the mode and reset the counters.
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+INTEGER, INTENT(IN) :: i_mode
+!   Packing mode (ip_spec_pack_count, _fill or _unpack)
+
+pb%i_mode = i_mode
+pb%n_int  = 0
+pb%n_real = 0
+pb%n_log  = 0
+
+END SUBROUTINE spec_pack_begin
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_end(pb, caller)
+
+! End a fill or unpack pass: every element of the packed arrays must
+! have been used exactly once.
+
+USE ereport_mod, ONLY: ereport
+USE errormessagelength_mod, ONLY: errormessagelength
+USE rad_pcf, ONLY: i_err_fatal
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(IN) :: pb
+!   Packing state and packed arrays
+CHARACTER (LEN=*), INTENT(IN) :: caller
+!   Name of the calling routine (for the error message)
+
+INTEGER :: ierr
+CHARACTER (LEN=errormessagelength) :: cmessage
+
+IF (pb%i_mode == ip_spec_pack_count) RETURN
+
+IF (pb%n_int /= SIZE(pb%ints) .OR. pb%n_real /= SIZE(pb%reals) .OR. &
+    pb%n_log /= SIZE(pb%logs)) THEN
+  ierr = i_err_fatal
+  WRITE(cmessage, '(6(A,I0),A)') 'Used ', pb%n_int, '/', SIZE(pb%ints), &
+    ' integers, ', pb%n_real, '/', SIZE(pb%reals), ' reals, ', &
+    pb%n_log, '/', SIZE(pb%logs), ' logicals of the packed data: ' // &
+    'it is incomplete or was packed by a different SOCRATES version.'
+  CALL ereport(ModuleName//':'//caller, ierr, cmessage)
+END IF
+
+END SUBROUTINE spec_pack_end
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_next(pb, i_type, n, i_first)
+
+! Reserve the next n elements of one packed array and return the index
+! of the first. In fill and unpack modes the array must be long enough.
+
+USE ereport_mod, ONLY: ereport
+USE errormessagelength_mod, ONLY: errormessagelength
+USE rad_pcf, ONLY: i_err_fatal
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+INTEGER, INTENT(IN) :: i_type
+!   Type of packed array (ip_type_int, _real or _log)
+INTEGER, INTENT(IN) :: n
+!   Number of elements to reserve
+INTEGER, INTENT(OUT) :: i_first
+!   Index of the first reserved element
+
+INTEGER :: n_size, ierr
+CHARACTER (LEN=7) :: type_name
+CHARACTER (LEN=errormessagelength) :: cmessage
+CHARACTER (LEN=*), PARAMETER :: RoutineName = 'SPEC_PACK_NEXT'
+
+n_size = 0
+SELECT CASE (i_type)
+CASE (ip_type_int)
+  i_first = pb%n_int + 1
+  pb%n_int = pb%n_int + n
+  IF (pb%i_mode /= ip_spec_pack_count) n_size = SIZE(pb%ints)
+  type_name = 'integer'
+CASE (ip_type_real)
+  i_first = pb%n_real + 1
+  pb%n_real = pb%n_real + n
+  IF (pb%i_mode /= ip_spec_pack_count) n_size = SIZE(pb%reals)
+  type_name = 'real'
+CASE DEFAULT
+  i_first = pb%n_log + 1
+  pb%n_log = pb%n_log + n
+  IF (pb%i_mode /= ip_spec_pack_count) n_size = SIZE(pb%logs)
+  type_name = 'logical'
+END SELECT
+
+IF (pb%i_mode /= ip_spec_pack_count) THEN
+  IF (i_first + n - 1 > n_size) THEN
+    ierr = i_err_fatal
+    WRITE(cmessage, '(3A,I0,A,I0,A)') 'Packed ', TRIM(type_name), &
+      ' array is too short (need ', i_first + n - 1, ' elements, have ', &
+      n_size, '): it is incomplete or was packed by a different ' // &
+      'SOCRATES version.'
+    CALL ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+  END IF
+END IF
+
+END SUBROUTINE spec_pack_next
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_alloc_info(pb, n_rank, l_alloc, lb, ub)
+
+! Pack or unpack the allocation status and bounds of an array.
+
+USE ereport_mod, ONLY: ereport
+USE errormessagelength_mod, ONLY: errormessagelength
+USE rad_pcf, ONLY: i_err_fatal
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+INTEGER, INTENT(IN) :: n_rank
+!   Rank of the array
+LOGICAL, INTENT(INOUT) :: l_alloc
+!   Allocation status (set on unpacking)
+INTEGER, INTENT(INOUT) :: lb(n_rank)
+!   Lower bounds (set on unpacking)
+INTEGER, INTENT(INOUT) :: ub(n_rank)
+!   Upper bounds (set on unpacking)
+
+INTEGER :: i, ierr
+CHARACTER (LEN=errormessagelength) :: cmessage
+CHARACTER (LEN=*), PARAMETER :: RoutineName = 'SPEC_PACK_ALLOC_INFO'
+
+CALL spec_pack_next(pb, ip_type_int, 1, i)
+SELECT CASE (pb%i_mode)
+CASE (ip_spec_pack_fill)
+  IF (l_alloc) THEN
+    pb%ints(i) = 1
+  ELSE
+    pb%ints(i) = 0
+  END IF
+CASE (ip_spec_pack_unpack)
+  IF (pb%ints(i) /= 0 .AND. pb%ints(i) /= 1) THEN
+    ierr = i_err_fatal
+    WRITE(cmessage, '(A,I0,A,I0,A)') 'Allocation flag at packed ' // &
+      'integer ', i, ' is ', pb%ints(i), ' (expected 0 or 1): the ' // &
+      'packed data is corrupt or from a different SOCRATES version.'
+    CALL ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+  END IF
+  l_alloc = (pb%ints(i) == 1)
+END SELECT
+
+IF (l_alloc) THEN
+  CALL spec_pack_next(pb, ip_type_int, 2*n_rank, i)
+  SELECT CASE (pb%i_mode)
+  CASE (ip_spec_pack_fill)
+    pb%ints(i:i+n_rank-1) = lb
+    pb%ints(i+n_rank:i+2*n_rank-1) = ub
+  CASE (ip_spec_pack_unpack)
+    lb = pb%ints(i:i+n_rank-1)
+    ub = pb%ints(i+n_rank:i+2*n_rank-1)
+    IF (ANY(ub < lb - 1)) THEN
+      ierr = i_err_fatal
+      WRITE(cmessage, '(A,I0,A)') 'Array bounds at packed integer ', i, &
+        ' are invalid: the packed data is corrupt or from a ' // &
+        'different SOCRATES version.'
+      CALL ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+    END IF
+  END SELECT
+END IF
+
+END SUBROUTINE spec_pack_alloc_info
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_int0(pb, x)
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+INTEGER, INTENT(INOUT) :: x
+!   Scalar to pack or unpack
+
+INTEGER :: i
+
+CALL spec_pack_next(pb, ip_type_int, 1, i)
+SELECT CASE (pb%i_mode)
+CASE (ip_spec_pack_fill)
+  pb%ints(i) = x
+CASE (ip_spec_pack_unpack)
+  x = pb%ints(i)
+END SELECT
+
+END SUBROUTINE spec_pack_int0
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_real0(pb, x)
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+REAL (RealK), INTENT(INOUT) :: x
+!   Scalar to pack or unpack
+
+INTEGER :: i
+
+CALL spec_pack_next(pb, ip_type_real, 1, i)
+SELECT CASE (pb%i_mode)
+CASE (ip_spec_pack_fill)
+  pb%reals(i) = x
+CASE (ip_spec_pack_unpack)
+  x = pb%reals(i)
+END SELECT
+
+END SUBROUTINE spec_pack_real0
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_log0(pb, x)
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+LOGICAL, INTENT(INOUT) :: x
+!   Scalar to pack or unpack
+
+INTEGER :: i
+
+CALL spec_pack_next(pb, ip_type_log, 1, i)
+SELECT CASE (pb%i_mode)
+CASE (ip_spec_pack_fill)
+  pb%logs(i) = x
+CASE (ip_spec_pack_unpack)
+  x = pb%logs(i)
+END SELECT
+
+END SUBROUTINE spec_pack_log0
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_int1(pb, a)
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+INTEGER, ALLOCATABLE, INTENT(INOUT) :: a(:)
+!   Array to pack or unpack
+
+INTEGER, PARAMETER :: n_rank = 1
+INTEGER :: lb(n_rank), ub(n_rank), n, i
+LOGICAL :: l_alloc
+
+l_alloc = ALLOCATED(a)
+lb = 1
+ub = 0
+IF (l_alloc) THEN
+  lb = LBOUND(a)
+  ub = UBOUND(a)
+END IF
+CALL spec_pack_alloc_info(pb, n_rank, l_alloc, lb, ub)
+IF (pb%i_mode == ip_spec_pack_unpack) THEN
+  IF (ALLOCATED(a)) DEALLOCATE(a)
+  IF (l_alloc) ALLOCATE(a(lb(1):ub(1)))
+END IF
+IF (.NOT. l_alloc) RETURN
+
+n = SIZE(a)
+CALL spec_pack_next(pb, ip_type_int, n, i)
+SELECT CASE (pb%i_mode)
+CASE (ip_spec_pack_fill)
+  pb%ints(i:i+n-1) = RESHAPE(a, (/ n /))
+CASE (ip_spec_pack_unpack)
+  a(:) = RESHAPE(pb%ints(i:i+n-1), SHAPE(a))
+END SELECT
+
+END SUBROUTINE spec_pack_int1
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_int2(pb, a)
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+INTEGER, ALLOCATABLE, INTENT(INOUT) :: a(:, :)
+!   Array to pack or unpack
+
+INTEGER, PARAMETER :: n_rank = 2
+INTEGER :: lb(n_rank), ub(n_rank), n, i
+LOGICAL :: l_alloc
+
+l_alloc = ALLOCATED(a)
+lb = 1
+ub = 0
+IF (l_alloc) THEN
+  lb = LBOUND(a)
+  ub = UBOUND(a)
+END IF
+CALL spec_pack_alloc_info(pb, n_rank, l_alloc, lb, ub)
+IF (pb%i_mode == ip_spec_pack_unpack) THEN
+  IF (ALLOCATED(a)) DEALLOCATE(a)
+  IF (l_alloc) ALLOCATE(a(lb(1):ub(1), lb(2):ub(2)))
+END IF
+IF (.NOT. l_alloc) RETURN
+
+n = SIZE(a)
+CALL spec_pack_next(pb, ip_type_int, n, i)
+SELECT CASE (pb%i_mode)
+CASE (ip_spec_pack_fill)
+  pb%ints(i:i+n-1) = RESHAPE(a, (/ n /))
+CASE (ip_spec_pack_unpack)
+  a(:, :) = RESHAPE(pb%ints(i:i+n-1), SHAPE(a))
+END SELECT
+
+END SUBROUTINE spec_pack_int2
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_int3(pb, a)
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+INTEGER, ALLOCATABLE, INTENT(INOUT) :: a(:, :, :)
+!   Array to pack or unpack
+
+INTEGER, PARAMETER :: n_rank = 3
+INTEGER :: lb(n_rank), ub(n_rank), n, i
+LOGICAL :: l_alloc
+
+l_alloc = ALLOCATED(a)
+lb = 1
+ub = 0
+IF (l_alloc) THEN
+  lb = LBOUND(a)
+  ub = UBOUND(a)
+END IF
+CALL spec_pack_alloc_info(pb, n_rank, l_alloc, lb, ub)
+IF (pb%i_mode == ip_spec_pack_unpack) THEN
+  IF (ALLOCATED(a)) DEALLOCATE(a)
+  IF (l_alloc) ALLOCATE(a(lb(1):ub(1), lb(2):ub(2), lb(3):ub(3)))
+END IF
+IF (.NOT. l_alloc) RETURN
+
+n = SIZE(a)
+CALL spec_pack_next(pb, ip_type_int, n, i)
+SELECT CASE (pb%i_mode)
+CASE (ip_spec_pack_fill)
+  pb%ints(i:i+n-1) = RESHAPE(a, (/ n /))
+CASE (ip_spec_pack_unpack)
+  a(:, :, :) = RESHAPE(pb%ints(i:i+n-1), SHAPE(a))
+END SELECT
+
+END SUBROUTINE spec_pack_int3
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_real1(pb, a)
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+REAL (RealK), ALLOCATABLE, INTENT(INOUT) :: a(:)
+!   Array to pack or unpack
+
+INTEGER, PARAMETER :: n_rank = 1
+INTEGER :: lb(n_rank), ub(n_rank), n, i
+LOGICAL :: l_alloc
+
+l_alloc = ALLOCATED(a)
+lb = 1
+ub = 0
+IF (l_alloc) THEN
+  lb = LBOUND(a)
+  ub = UBOUND(a)
+END IF
+CALL spec_pack_alloc_info(pb, n_rank, l_alloc, lb, ub)
+IF (pb%i_mode == ip_spec_pack_unpack) THEN
+  IF (ALLOCATED(a)) DEALLOCATE(a)
+  IF (l_alloc) ALLOCATE(a(lb(1):ub(1)))
+END IF
+IF (.NOT. l_alloc) RETURN
+
+n = SIZE(a)
+CALL spec_pack_next(pb, ip_type_real, n, i)
+SELECT CASE (pb%i_mode)
+CASE (ip_spec_pack_fill)
+  pb%reals(i:i+n-1) = RESHAPE(a, (/ n /))
+CASE (ip_spec_pack_unpack)
+  a(:) = RESHAPE(pb%reals(i:i+n-1), SHAPE(a))
+END SELECT
+
+END SUBROUTINE spec_pack_real1
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_real2(pb, a)
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+REAL (RealK), ALLOCATABLE, INTENT(INOUT) :: a(:, :)
+!   Array to pack or unpack
+
+INTEGER, PARAMETER :: n_rank = 2
+INTEGER :: lb(n_rank), ub(n_rank), n, i
+LOGICAL :: l_alloc
+
+l_alloc = ALLOCATED(a)
+lb = 1
+ub = 0
+IF (l_alloc) THEN
+  lb = LBOUND(a)
+  ub = UBOUND(a)
+END IF
+CALL spec_pack_alloc_info(pb, n_rank, l_alloc, lb, ub)
+IF (pb%i_mode == ip_spec_pack_unpack) THEN
+  IF (ALLOCATED(a)) DEALLOCATE(a)
+  IF (l_alloc) ALLOCATE(a(lb(1):ub(1), lb(2):ub(2)))
+END IF
+IF (.NOT. l_alloc) RETURN
+
+n = SIZE(a)
+CALL spec_pack_next(pb, ip_type_real, n, i)
+SELECT CASE (pb%i_mode)
+CASE (ip_spec_pack_fill)
+  pb%reals(i:i+n-1) = RESHAPE(a, (/ n /))
+CASE (ip_spec_pack_unpack)
+  a(:, :) = RESHAPE(pb%reals(i:i+n-1), SHAPE(a))
+END SELECT
+
+END SUBROUTINE spec_pack_real2
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_real3(pb, a)
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+REAL (RealK), ALLOCATABLE, INTENT(INOUT) :: a(:, :, :)
+!   Array to pack or unpack
+
+INTEGER, PARAMETER :: n_rank = 3
+INTEGER :: lb(n_rank), ub(n_rank), n, i
+LOGICAL :: l_alloc
+
+l_alloc = ALLOCATED(a)
+lb = 1
+ub = 0
+IF (l_alloc) THEN
+  lb = LBOUND(a)
+  ub = UBOUND(a)
+END IF
+CALL spec_pack_alloc_info(pb, n_rank, l_alloc, lb, ub)
+IF (pb%i_mode == ip_spec_pack_unpack) THEN
+  IF (ALLOCATED(a)) DEALLOCATE(a)
+  IF (l_alloc) ALLOCATE(a(lb(1):ub(1), lb(2):ub(2), lb(3):ub(3)))
+END IF
+IF (.NOT. l_alloc) RETURN
+
+n = SIZE(a)
+CALL spec_pack_next(pb, ip_type_real, n, i)
+SELECT CASE (pb%i_mode)
+CASE (ip_spec_pack_fill)
+  pb%reals(i:i+n-1) = RESHAPE(a, (/ n /))
+CASE (ip_spec_pack_unpack)
+  a(:, :, :) = RESHAPE(pb%reals(i:i+n-1), SHAPE(a))
+END SELECT
+
+END SUBROUTINE spec_pack_real3
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_real4(pb, a)
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+REAL (RealK), ALLOCATABLE, INTENT(INOUT) :: a(:, :, :, :)
+!   Array to pack or unpack
+
+INTEGER, PARAMETER :: n_rank = 4
+INTEGER :: lb(n_rank), ub(n_rank), n, i
+LOGICAL :: l_alloc
+
+l_alloc = ALLOCATED(a)
+lb = 1
+ub = 0
+IF (l_alloc) THEN
+  lb = LBOUND(a)
+  ub = UBOUND(a)
+END IF
+CALL spec_pack_alloc_info(pb, n_rank, l_alloc, lb, ub)
+IF (pb%i_mode == ip_spec_pack_unpack) THEN
+  IF (ALLOCATED(a)) DEALLOCATE(a)
+  IF (l_alloc) ALLOCATE(a(lb(1):ub(1), lb(2):ub(2), lb(3):ub(3), lb(4):ub(4)))
+END IF
+IF (.NOT. l_alloc) RETURN
+
+n = SIZE(a)
+CALL spec_pack_next(pb, ip_type_real, n, i)
+SELECT CASE (pb%i_mode)
+CASE (ip_spec_pack_fill)
+  pb%reals(i:i+n-1) = RESHAPE(a, (/ n /))
+CASE (ip_spec_pack_unpack)
+  a(:, :, :, :) = RESHAPE(pb%reals(i:i+n-1), SHAPE(a))
+END SELECT
+
+END SUBROUTINE spec_pack_real4
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_real5(pb, a)
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+REAL (RealK), ALLOCATABLE, INTENT(INOUT) :: a(:, :, :, :, :)
+!   Array to pack or unpack
+
+INTEGER, PARAMETER :: n_rank = 5
+INTEGER :: lb(n_rank), ub(n_rank), n, i
+LOGICAL :: l_alloc
+
+l_alloc = ALLOCATED(a)
+lb = 1
+ub = 0
+IF (l_alloc) THEN
+  lb = LBOUND(a)
+  ub = UBOUND(a)
+END IF
+CALL spec_pack_alloc_info(pb, n_rank, l_alloc, lb, ub)
+IF (pb%i_mode == ip_spec_pack_unpack) THEN
+  IF (ALLOCATED(a)) DEALLOCATE(a)
+  IF (l_alloc) ALLOCATE(a(lb(1):ub(1), lb(2):ub(2), lb(3):ub(3), &
+                         lb(4):ub(4), lb(5):ub(5)))
+END IF
+IF (.NOT. l_alloc) RETURN
+
+n = SIZE(a)
+CALL spec_pack_next(pb, ip_type_real, n, i)
+SELECT CASE (pb%i_mode)
+CASE (ip_spec_pack_fill)
+  pb%reals(i:i+n-1) = RESHAPE(a, (/ n /))
+CASE (ip_spec_pack_unpack)
+  a(:, :, :, :, :) = RESHAPE(pb%reals(i:i+n-1), SHAPE(a))
+END SELECT
+
+END SUBROUTINE spec_pack_real5
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_log1(pb, a)
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+LOGICAL, ALLOCATABLE, INTENT(INOUT) :: a(:)
+!   Array to pack or unpack
+
+INTEGER, PARAMETER :: n_rank = 1
+INTEGER :: lb(n_rank), ub(n_rank), n, i
+LOGICAL :: l_alloc
+
+l_alloc = ALLOCATED(a)
+lb = 1
+ub = 0
+IF (l_alloc) THEN
+  lb = LBOUND(a)
+  ub = UBOUND(a)
+END IF
+CALL spec_pack_alloc_info(pb, n_rank, l_alloc, lb, ub)
+IF (pb%i_mode == ip_spec_pack_unpack) THEN
+  IF (ALLOCATED(a)) DEALLOCATE(a)
+  IF (l_alloc) ALLOCATE(a(lb(1):ub(1)))
+END IF
+IF (.NOT. l_alloc) RETURN
+
+n = SIZE(a)
+CALL spec_pack_next(pb, ip_type_log, n, i)
+SELECT CASE (pb%i_mode)
+CASE (ip_spec_pack_fill)
+  pb%logs(i:i+n-1) = RESHAPE(a, (/ n /))
+CASE (ip_spec_pack_unpack)
+  a(:) = RESHAPE(pb%logs(i:i+n-1), SHAPE(a))
+END SELECT
+
+END SUBROUTINE spec_pack_log1
+!------------------------------------------------------------------------------
+SUBROUTINE spec_pack_walk(pb, Sp)
+
+! Visit every component of a spectrum in a fixed order, counting,
+! packing or unpacking it according to pb%i_mode. pack_spectrum and
+! unpack_spectrum both use this routine, so the two cannot diverge.
+! Every component of StrSpecData must appear here exactly once.
+
+IMPLICIT NONE
+
+TYPE (StrSpecPack), INTENT(INOUT) :: pb
+!   Packing state and packed arrays
+TYPE (StrSpecData), INTENT(INOUT) :: Sp
+!   Spectrum to pack or fill
+
+INTEGER :: i_version, i_n_dim, i, j
+INTEGER :: lb(2), ub(2)
+LOGICAL :: l_alloc
+
+! Header (checked by unpack_spectrum before the walk)
+i_version = ip_spec_pack_version
+i_n_dim = n_dim
+CALL spec_pack_field(pb, i_version)
+CALL spec_pack_field(pb, i_n_dim)
+
+! Dimensions
+CALL spec_pack_field(pb, Sp%Dim%nd_alloc_int)
+CALL spec_pack_field(pb, Sp%Dim%nd_alloc_real)
+CALL spec_pack_field(pb, Sp%Dim%nd_alloc_log)
+CALL spec_pack_field(pb, Sp%Dim%nd_type)
+CALL spec_pack_field(pb, Sp%Dim%nd_band)
+CALL spec_pack_field(pb, Sp%Dim%nd_exclude)
+CALL spec_pack_field(pb, Sp%Dim%nd_k_term)
+CALL spec_pack_field(pb, Sp%Dim%nd_species)
+CALL spec_pack_field(pb, Sp%Dim%nd_scale_variable)
+CALL spec_pack_field(pb, Sp%Dim%nd_continuum)
+CALL spec_pack_field(pb, Sp%Dim%nd_drop_type)
+CALL spec_pack_field(pb, Sp%Dim%nd_ice_type)
+CALL spec_pack_field(pb, Sp%Dim%nd_aerosol_species)
+CALL spec_pack_field(pb, Sp%Dim%nd_aerosol_mr)
+CALL spec_pack_field(pb, Sp%Dim%nd_thermal_coeff)
+CALL spec_pack_field(pb, Sp%Dim%nd_cloud_parameter)
+CALL spec_pack_field(pb, Sp%Dim%nd_humidity)
+CALL spec_pack_field(pb, Sp%Dim%nd_aod_wavel)
+CALL spec_pack_field(pb, Sp%Dim%nd_phase_term)
+CALL spec_pack_field(pb, Sp%Dim%nd_tmp)
+CALL spec_pack_field(pb, Sp%Dim%nd_pre)
+CALL spec_pack_field(pb, Sp%Dim%nd_mix)
+CALL spec_pack_field(pb, Sp%Dim%nd_band_mix_gas)
+CALL spec_pack_field(pb, Sp%Dim%nd_sub_band_k)
+CALL spec_pack_field(pb, Sp%Dim%nd_k_sub_band)
+CALL spec_pack_field(pb, Sp%Dim%nd_k_term_map)
+CALL spec_pack_field(pb, Sp%Dim%nd_sub_band_gas)
+CALL spec_pack_field(pb, Sp%Dim%nd_sub_band)
+CALL spec_pack_field(pb, Sp%Dim%nd_var_band)
+CALL spec_pack_field(pb, Sp%Dim%nd_times)
+CALL spec_pack_field(pb, Sp%Dim%nd_var_band_times)
+CALL spec_pack_field(pb, Sp%Dim%nd_sub_band_times)
+CALL spec_pack_field(pb, Sp%Dim%nd_cont)
+CALL spec_pack_field(pb, Sp%Dim%nd_t_lookup_cont)
+CALL spec_pack_field(pb, Sp%Dim%nd_k_term_cont)
+CALL spec_pack_field(pb, Sp%Dim%nd_k_term_cont_ses)
+CALL spec_pack_field(pb, Sp%Dim%nd_species_sb)
+CALL spec_pack_field(pb, Sp%Dim%nd_gas_frac)
+CALL spec_pack_field(pb, Sp%Dim%nd_pathway)
+CALL spec_pack_field(pb, Sp%Dim%nd_t_lookup_photol)
+CALL spec_pack_field(pb, Sp%Dim%nd_wl_lookup_photol)
+CALL spec_pack_field(pb, Sp%Dim%nd_t_lookup_gas)
+
+! Scalars
+CALL spec_pack_field(pb, Sp%Basic%n_band)
+CALL spec_pack_field(pb, Sp%Rayleigh%i_rayleigh_scheme)
+CALL spec_pack_field(pb, Sp%Rayleigh%n_gas_rayleigh)
+CALL spec_pack_field(pb, Sp%Gas%n_absorb)
+CALL spec_pack_field(pb, Sp%Gas%n_absorb_sb)
+CALL spec_pack_field(pb, Sp%Gas%n_gas_frac)
+CALL spec_pack_field(pb, Sp%Planck%n_deg_fit)
+CALL spec_pack_field(pb, Sp%Cont%index_water)
+CALL spec_pack_field(pb, Sp%ContGen%n_cont)
+CALL spec_pack_field(pb, Sp%ContGen%n_t_lookup_cont)
+CALL spec_pack_field(pb, Sp%Aerosol%n_aerosol)
+CALL spec_pack_field(pb, Sp%Aerosol%n_aerosol_mr)
+CALL spec_pack_field(pb, Sp%Aerosol%n_aod_wavel)
+CALL spec_pack_field(pb, Sp%Var%n_sub_band)
+CALL spec_pack_field(pb, Sp%Var%n_var_band)
+CALL spec_pack_field(pb, Sp%Var%n_times)
+CALL spec_pack_field(pb, Sp%Var%n_repeat_times)
+CALL spec_pack_field(pb, Sp%Var%n_rayleigh_coeff)
+CALL spec_pack_field(pb, Sp%Photol%n_pathway)
+CALL spec_pack_field(pb, Sp%Planck%t_ref_planck)
+CALL spec_pack_field(pb, Sp%Planck%l_planck_tbl)
+
+! Arrays, in the order of allocate_spectrum
+CALL spec_pack_field(pb, Sp%Basic%l_present)
+CALL spec_pack_field(pb, Sp%Basic%wavelength_long)
+CALL spec_pack_field(pb, Sp%Basic%wavelength_short)
+CALL spec_pack_field(pb, Sp%Basic%n_band_exclude)
+CALL spec_pack_field(pb, Sp%Basic%index_exclude)
+CALL spec_pack_field(pb, Sp%Solar%solar_flux_band)
+CALL spec_pack_field(pb, Sp%Solar%solar_flux_band_ses)
+CALL spec_pack_field(pb, Sp%Solar%weight_blue)
+CALL spec_pack_field(pb, Sp%Rayleigh%rayleigh_coeff)
+CALL spec_pack_field(pb, Sp%Rayleigh%index_rayleigh)
+CALL spec_pack_field(pb, Sp%Rayleigh%rayleigh_coeff_gas)
+CALL spec_pack_field(pb, Sp%Gas%n_band_absorb)
+CALL spec_pack_field(pb, Sp%Gas%index_absorb)
+CALL spec_pack_field(pb, Sp%Gas%index_sb)
+CALL spec_pack_field(pb, Sp%Gas%type_absorb)
+CALL spec_pack_field(pb, Sp%Gas%n_mix_gas)
+CALL spec_pack_field(pb, Sp%Gas%index_mix_gas)
+CALL spec_pack_field(pb, Sp%Gas%num_mix)
+CALL spec_pack_field(pb, Sp%Gas%mix_gas_band)
+CALL spec_pack_field(pb, Sp%Gas%num_ref_p)
+CALL spec_pack_field(pb, Sp%Gas%num_ref_t)
+CALL spec_pack_field(pb, Sp%Gas%i_band_k)
+CALL spec_pack_field(pb, Sp%Gas%i_band_k_ses)
+CALL spec_pack_field(pb, Sp%Gas%i_scale_k)
+CALL spec_pack_field(pb, Sp%Gas%i_scale_fnc)
+CALL spec_pack_field(pb, Sp%Gas%i_scat)
+CALL spec_pack_field(pb, Sp%Gas%i_overlap)
+CALL spec_pack_field(pb, Sp%Gas%l_self_broadening)
+CALL spec_pack_field(pb, Sp%Gas%k)
+CALL spec_pack_field(pb, Sp%Gas%w)
+CALL spec_pack_field(pb, Sp%Gas%scale)
+CALL spec_pack_field(pb, Sp%Gas%p_ref)
+CALL spec_pack_field(pb, Sp%Gas%t_ref)
+CALL spec_pack_field(pb, Sp%Gas%p_lookup)
+CALL spec_pack_field(pb, Sp%Gas%t_lookup)
+CALL spec_pack_field(pb, Sp%Gas%gf_lookup)
+
+! Gas look-up tables: an array of a derived type with array components
+l_alloc = ALLOCATED(Sp%Gas%lookup)
+lb = 1
+ub = 0
+IF (l_alloc) THEN
+  lb = LBOUND(Sp%Gas%lookup)
+  ub = UBOUND(Sp%Gas%lookup)
+END IF
+CALL spec_pack_alloc_info(pb, 2, l_alloc, lb, ub)
+IF (pb%i_mode == ip_spec_pack_unpack) THEN
+  IF (ALLOCATED(Sp%Gas%lookup)) DEALLOCATE(Sp%Gas%lookup)
+  IF (l_alloc) ALLOCATE(Sp%Gas%lookup(lb(1):ub(1), lb(2):ub(2)))
+END IF
+IF (l_alloc) THEN
+  DO i = lb(2), ub(2)
+    DO j = lb(1), ub(1)
+      CALL spec_pack_field(pb, Sp%Gas%lookup(j, i)%nd_k_term)
+      CALL spec_pack_field(pb, Sp%Gas%lookup(j, i)%nd_k_term_sb)
+      CALL spec_pack_field(pb, Sp%Gas%lookup(j, i)%nd_k_term_t)
+      CALL spec_pack_field(pb, Sp%Gas%lookup(j, i)%k)
+      CALL spec_pack_field(pb, Sp%Gas%lookup(j, i)%k_sb)
+      CALL spec_pack_field(pb, Sp%Gas%lookup(j, i)%k_t)
+    END DO
+  END DO
+END IF
+
+CALL spec_pack_field(pb, Sp%Gas%w_ses)
+CALL spec_pack_field(pb, Sp%Gas%k_mix_gas)
+CALL spec_pack_field(pb, Sp%Gas%f_mix)
+CALL spec_pack_field(pb, Sp%Gas%n_t_lookup_gas)
+CALL spec_pack_field(pb, Sp%Gas%t_lookup_gas)
+CALL spec_pack_field(pb, Sp%Gas%l_doppler)
+CALL spec_pack_field(pb, Sp%Gas%doppler_cor)
+CALL spec_pack_field(pb, Sp%Gas%n_sub_band_gas)
+
+! Gas sub-bands: an array of a derived type with array components
+l_alloc = ALLOCATED(Sp%Gas%sub_band)
+lb = 1
+ub = 0
+IF (l_alloc) THEN
+  lb = LBOUND(Sp%Gas%sub_band)
+  ub = UBOUND(Sp%Gas%sub_band)
+END IF
+CALL spec_pack_alloc_info(pb, 2, l_alloc, lb, ub)
+IF (pb%i_mode == ip_spec_pack_unpack) THEN
+  IF (ALLOCATED(Sp%Gas%sub_band)) DEALLOCATE(Sp%Gas%sub_band)
+  IF (l_alloc) ALLOCATE(Sp%Gas%sub_band(lb(1):ub(1), lb(2):ub(2)))
+END IF
+IF (l_alloc) THEN
+  DO j = lb(2), ub(2)
+    DO i = lb(1), ub(1)
+      CALL spec_pack_field(pb, Sp%Gas%sub_band(i, j)%nd_sub_band)
+      CALL spec_pack_field(pb, Sp%Gas%sub_band(i, j)%k)
+      CALL spec_pack_field(pb, Sp%Gas%sub_band(i, j)%w)
+      CALL spec_pack_field(pb, Sp%Gas%sub_band(i, j)%wavelength)
+    END DO
+  END DO
+END IF
+
+CALL spec_pack_field(pb, Sp%Planck%thermal_coeff)
+CALL spec_pack_field(pb, Sp%Planck%theta_planck_tbl)
+CALL spec_pack_field(pb, Sp%Cont%n_band_continuum)
+CALL spec_pack_field(pb, Sp%Cont%index_continuum)
+CALL spec_pack_field(pb, Sp%Cont%i_scale_fnc_cont)
+CALL spec_pack_field(pb, Sp%Cont%k_cont)
+CALL spec_pack_field(pb, Sp%Cont%scale_cont)
+CALL spec_pack_field(pb, Sp%Cont%p_ref_cont)
+CALL spec_pack_field(pb, Sp%Cont%t_ref_cont)
+CALL spec_pack_field(pb, Sp%Cont%k_cont_ses)
+CALL spec_pack_field(pb, Sp%Cont%k_h2oc)
+CALL spec_pack_field(pb, Sp%ContGen%n_band_cont)
+CALL spec_pack_field(pb, Sp%ContGen%index_cont)
+CALL spec_pack_field(pb, Sp%ContGen%index_cont_gas_1)
+CALL spec_pack_field(pb, Sp%ContGen%index_cont_gas_2)
+CALL spec_pack_field(pb, Sp%ContGen%i_band_k_cont)
+CALL spec_pack_field(pb, Sp%ContGen%i_cont_overlap_band)
+CALL spec_pack_field(pb, Sp%ContGen%i_scat_cont)
+CALL spec_pack_field(pb, Sp%ContGen%l_cont_major)
+CALL spec_pack_field(pb, Sp%ContGen%k_cont)
+CALL spec_pack_field(pb, Sp%ContGen%w_cont)
+CALL spec_pack_field(pb, Sp%ContGen%t_lookup_cont)
+CALL spec_pack_field(pb, Sp%ContGen%k_lookup_cont)
+CALL spec_pack_field(pb, Sp%Drop%l_drop_type)
+CALL spec_pack_field(pb, Sp%Drop%i_drop_parm)
+CALL spec_pack_field(pb, Sp%Drop%n_phf)
+CALL spec_pack_field(pb, Sp%Drop%parm_list)
+CALL spec_pack_field(pb, Sp%Drop%parm_min_dim)
+CALL spec_pack_field(pb, Sp%Drop%parm_max_dim)
+CALL spec_pack_field(pb, Sp%Aerosol%l_aero_spec)
+CALL spec_pack_field(pb, Sp%Aerosol%type_aerosol)
+CALL spec_pack_field(pb, Sp%Aerosol%i_aerosol_parm)
+CALL spec_pack_field(pb, Sp%Aerosol%n_aerosol_phf_term)
+CALL spec_pack_field(pb, Sp%Aerosol%nhumidity)
+CALL spec_pack_field(pb, Sp%Aerosol%abs)
+CALL spec_pack_field(pb, Sp%Aerosol%scat)
+CALL spec_pack_field(pb, Sp%Aerosol%phf_fnc)
+CALL spec_pack_field(pb, Sp%Aerosol%humidities)
+CALL spec_pack_field(pb, Sp%Aerosol%i_aod_type)
+CALL spec_pack_field(pb, Sp%Aerosol%aod_wavel)
+CALL spec_pack_field(pb, Sp%Aerosol%aod_abs)
+CALL spec_pack_field(pb, Sp%Aerosol%aod_scat)
+CALL spec_pack_field(pb, Sp%Ice%l_ice_type)
+CALL spec_pack_field(pb, Sp%Ice%i_ice_parm)
+CALL spec_pack_field(pb, Sp%Ice%n_phf)
+CALL spec_pack_field(pb, Sp%Ice%parm_list)
+CALL spec_pack_field(pb, Sp%Ice%parm_min_dim)
+CALL spec_pack_field(pb, Sp%Ice%parm_max_dim)
+CALL spec_pack_field(pb, Sp%Var%index_sub_band)
+CALL spec_pack_field(pb, Sp%Var%var_band_map)
+CALL spec_pack_field(pb, Sp%Var%var_band_fraction)
+CALL spec_pack_field(pb, Sp%Var%wavelength_sub_band)
+CALL spec_pack_field(pb, Sp%Var%weight_uv_index)
+CALL spec_pack_field(pb, Sp%Var%time)
+CALL spec_pack_field(pb, Sp%Var%total_solar_flux)
+CALL spec_pack_field(pb, Sp%Var%solar_flux_var_band)
+CALL spec_pack_field(pb, Sp%Var%solar_flux_sub_band)
+CALL spec_pack_field(pb, Sp%Var%rayleigh_coeff)
+CALL spec_pack_field(pb, Sp%Photol%l_thermalise)
+CALL spec_pack_field(pb, Sp%Photol%pathway_absorber)
+CALL spec_pack_field(pb, Sp%Photol%pathway_products)
+CALL spec_pack_field(pb, Sp%Photol%n_t_lookup_photol)
+CALL spec_pack_field(pb, Sp%Photol%n_wl_lookup_photol)
+CALL spec_pack_field(pb, Sp%Photol%qy_sub)
+CALL spec_pack_field(pb, Sp%Photol%t_lookup_photol)
+CALL spec_pack_field(pb, Sp%Photol%wl_lookup_photol)
+CALL spec_pack_field(pb, Sp%Photol%quantum_yield)
+CALL spec_pack_field(pb, Sp%Photol%threshold_wavelength)
+CALL spec_pack_field(pb, Sp%Map%n_sub_band_k)
+CALL spec_pack_field(pb, Sp%Map%list_sub_band_k)
+CALL spec_pack_field(pb, Sp%Map%weight_sub_band_k)
+CALL spec_pack_field(pb, Sp%Map%n_k_sub_band)
+CALL spec_pack_field(pb, Sp%Map%list_k_sub_band)
+CALL spec_pack_field(pb, Sp%Map%weight_k_sub_band)
+CALL spec_pack_field(pb, Sp%Map%weight_k_major)
+
+END SUBROUTINE spec_pack_walk
 !------------------------------------------------------------------------------
 
 END MODULE def_spectrum

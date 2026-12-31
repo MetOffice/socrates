@@ -11,7 +11,8 @@ AUX_CDL: l_run_cdl run_mono assign_subcols dentomix dentoq format_size \
 		gen_view_cdl hmrsph inc_field ice_size interp \
 		merge mid_point nettohr phgt prep_opt_profile \
 		raw_input scale_field vert_int wadd \
-		samson2cdl cdl2samson runes_driver phoenix2sol \
+		samson2cdl cdl2samson runes_driver spectral_pack_driver \
+		phoenix2sol \
 		whi2sol solar_tail_temperature orb_elem
 
 
@@ -30,6 +31,10 @@ l_run_cdl: l_run_cdl.o radlib.$(LIBSUFFIX)
 
 runes_driver: runes_driver.o radlib.$(LIBSUFFIX)
 	$(LINK) -o runes_driver runes_driver.o radlib.$(LIBSUFFIX)
+
+spectral_pack_driver: spectral_pack_driver.o radlib.$(LIBSUFFIX)
+	$(LINK) -o spectral_pack_driver spectral_pack_driver.o \
+		radlib.$(LIBSUFFIX)
 
 runes_nc: runes_nc.o $(CDF_OBJ) radlib.$(LIBSUFFIX)
 	$(LINK) -L$(LIBCDF_PATH) -o runes_nc \

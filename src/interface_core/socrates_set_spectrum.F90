@@ -14,7 +14,7 @@ implicit none
 private
 public :: set_spectrum, compress_spectrum, set_weight_blue, get_spectrum, &
           get_spectral_band, spectrum_array_name, spectrum_array, &
-          set_mcica, mcica_spectrum_name, mcica_data_array
+          set_mcica, get_mcica, mcica_spectrum_name, mcica_data_array
 
 integer, parameter :: specnamelength = 64
 character(len=specnamelength), allocatable, save :: spectrum_array_name(:)
@@ -41,7 +41,8 @@ subroutine set_spectrum(n_instances, spectrum, spectrum_name, spectral_file, &
   l_ps, l_po, l_pn, l_ch3sh, l_ch3s, l_c2h6s, l_c2h6s2, l_c3h4, &
   l_c4h3, l_sih4, l_s2, l_sf6, l_cs2, l_s8, l_cn, l_ch3cl, l_ch3f, &
   l_ch3br, &
-  l_all_gases, wavelength_blue)
+  l_all_gases, wavelength_blue, &
+  spectrum_int, spectrum_real, spectrum_log)
 
 use errormessagelength_mod, only: errormessagelength
 use ereport_mod, only: ereport
@@ -49,6 +50,7 @@ use rad_pcf, only: i_normal, i_err_fatal
 use realtype_rd, only: RealK, RealExt
 use missing_data_mod, only: rmdi
 use map_sub_bands_mod, only: map_sub_bands
+use def_spectrum, only: unpack_spectrum
 use yomhook,  only: lhook, dr_hook
 use parkind1, only: jprb, jpim
 
@@ -82,11 +84,20 @@ logical, intent(in), optional :: &
 
 real(RealExt), intent(in), optional :: wavelength_blue
 
+! Spectrum packed by get_spectrum (e.g. on another process): if given,
+! the spectrum is unpacked from these arrays instead of read from
+! spectral_file. Reading options (gas flags, wavelength_blue) are ignored
+! as they were applied when the packed spectrum was read.
+integer, intent(in), optional :: spectrum_int(:)
+real(RealK), intent(in), optional :: spectrum_real(:)
+logical, intent(in), optional :: spectrum_log(:)
+
 ! Local variables
 type(StrSpecData), pointer :: spec
 real(RealK), allocatable :: weight_blue(:)
 integer, parameter :: nd_instances = 2
 integer :: i, id_spec
+logical :: l_packed
 integer :: ierr = i_normal
 character(len=errormessagelength) :: cmessage
 character(len=*), parameter :: RoutineName='SET_SPECTRUM'
@@ -99,6 +110,30 @@ real(kind=jprb)               :: zhook_handle
 if (lhook) call dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
 
 nullify(spec)
+
+l_packed = present(spectrum_int) .or. present(spectrum_real) &
+      .or. present(spectrum_log)
+if (l_packed) then
+  if (.not. (present(spectrum_int) .and. present(spectrum_real) &
+       .and. present(spectrum_log))) then
+    cmessage = 'spectrum_int, spectrum_real and spectrum_log must be ' // &
+      'given together, as returned by get_spectrum.'
+    ierr=i_err_fatal
+    call ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+  end if
+  if (present(spectral_file)) then
+    cmessage = 'Give either spectral_file or the packed spectrum ' // &
+      '(spectrum_int, spectrum_real, spectrum_log), not both.'
+    ierr=i_err_fatal
+    call ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+  end if
+  if (present(spectrum_name) .eqv. present(spectrum)) then
+    cmessage = 'A packed spectrum needs exactly one of spectrum_name ' // &
+      'or spectrum to unpack into.'
+    ierr=i_err_fatal
+    call ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+  end if
+end if
 
 if (.not.allocated(spectrum_array)) then
   if (present(n_instances)) then
@@ -130,7 +165,10 @@ else if (present(spectrum)) then
   spec => spectrum
 end if
 
-if (present(spectrum_name).and.present(spectrum)) then
+if (l_packed) then
+  ! Unpack a spectrum that was read (and post-processed) elsewhere
+  call unpack_spectrum(spec, spectrum_int, spectrum_real, spectrum_log)
+else if (present(spectrum_name).and.present(spectrum)) then
   spectrum_array(id_spec) = spectrum
 else if (present(spectrum_name).or.present(spectrum)) then
   ! DEPENDS ON: read_spectrum
@@ -462,13 +500,15 @@ end subroutine set_weight_blue
 subroutine get_spectrum(spectrum_name, spectrum, &
   n_band, n_pathway, n_band_exclude, index_exclude, &
   photol_absorber, photol_products, photol_fieldname, &
-  wavelength_short, wavelength_long, weight_blue)
+  wavelength_short, wavelength_long, weight_blue, &
+  spectrum_int, spectrum_real, spectrum_log)
 
 use realtype_rd, only: RealK, RealExt
 use errormessagelength_mod, only: errormessagelength
 use ereport_mod, only: ereport
 use rad_pcf, only: i_normal, i_err_fatal
 use gas_list_pcf, only: photol_fldname
+use def_spectrum, only: pack_spectrum
 
 implicit none
 
@@ -484,6 +524,13 @@ character(len=56), allocatable, optional, intent(out) :: photol_fieldname(:)
 real(RealExt), allocatable, optional, intent(out) :: wavelength_short(:)
 real(RealExt), allocatable, optional, intent(out) :: wavelength_long(:)
 real(RealExt), allocatable, optional, intent(out) :: weight_blue(:)
+
+! The whole spectrum packed into plain arrays (serial), e.g. for a host
+! model to send to other processes, which then pass the arrays to
+! set_spectrum. All three must be given together.
+integer, allocatable, optional, intent(out) :: spectrum_int(:)
+real(RealK), allocatable, optional, intent(out) :: spectrum_real(:)
+logical, allocatable, optional, intent(out) :: spectrum_log(:)
 
 ! Local variables
 type(StrSpecData), pointer :: spec
@@ -556,6 +603,18 @@ if (present(weight_blue)) then
   if (allocated(weight_blue)) deallocate(weight_blue)
   allocate(weight_blue(spec%dim%nd_band))
   weight_blue = real(spec%solar%weight_blue, RealExt)
+end if
+
+if (present(spectrum_int) .or. present(spectrum_real) &
+    .or. present(spectrum_log)) then
+  if (.not. (present(spectrum_int) .and. present(spectrum_real) &
+       .and. present(spectrum_log))) then
+    cmessage = 'spectrum_int, spectrum_real and spectrum_log must be ' // &
+      'requested together.'
+    ierr=i_err_fatal
+    call ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+  end if
+  call pack_spectrum(spec, spectrum_int, spectrum_real, spectrum_log)
 end if
 
 end subroutine get_spectrum
@@ -632,9 +691,11 @@ end if
 end function get_spectral_band
 
 
-subroutine set_mcica(mcica_data_file, sw_spectrum_name, lw_spectrum_name)
+subroutine set_mcica(mcica_data_file, sw_spectrum_name, lw_spectrum_name, &
+  mcica_int, mcica_real)
 
-use def_mcica, only: read_mcica_data
+use def_mcica, only: read_mcica_data, unpack_mcica_data
+use realtype_rd, only: RealK
 use errormessagelength_mod, only: errormessagelength
 use ereport_mod, only: ereport
 use rad_pcf, only: i_normal, i_err_fatal
@@ -645,14 +706,20 @@ implicit none
 
 
 ! Spectral data:
-character(len=*), intent(in) :: mcica_data_file
+character(len=*), intent(in), optional :: mcica_data_file
 character(len=*), intent(in), optional :: sw_spectrum_name, lw_spectrum_name
+
+! McICA data packed by get_mcica (e.g. on another process): if given,
+! the data is unpacked from these arrays instead of read from
+! mcica_data_file. Exactly one of the two sources must be given.
+integer, intent(in), optional :: mcica_int(:)
+real(RealK), intent(in), optional :: mcica_real(:)
 
 ! Local variables
 type(StrSpecData), pointer :: sw_spec
 type(StrSpecData), pointer :: lw_spec
 type(StrMcica), pointer :: mcica
-logical :: l_sw, l_lw
+logical :: l_sw, l_lw, l_packed
 integer :: id_spec, id_mcica
 integer :: ierr = i_normal
 character(len=errormessagelength) :: cmessage
@@ -666,6 +733,20 @@ real(kind=jprb)               :: zhook_handle
 if (lhook) call dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
 
 nullify(sw_spec, lw_spec, mcica)
+
+l_packed = present(mcica_int) .or. present(mcica_real)
+if (l_packed .and. .not. (present(mcica_int) .and. present(mcica_real))) then
+  cmessage = 'mcica_int and mcica_real must be given together, ' // &
+    'as returned by get_mcica.'
+  ierr=i_err_fatal
+  call ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+end if
+if (l_packed .eqv. present(mcica_data_file)) then
+  cmessage = 'Give either mcica_data_file or the packed McICA data ' // &
+    '(mcica_int, mcica_real), not both or neither.'
+  ierr=i_err_fatal
+  call ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+end if
 
 if (allocated(spectrum_array)) then
   if (.not.allocated(mcica_data_array)) then
@@ -709,7 +790,11 @@ if (present(sw_spectrum_name).and.present(lw_spectrum_name)) then
     end if
   end do
   if (l_sw.and.l_lw) then
-    call read_mcica_data(mcica, mcica_data_file, sw_spec, lw_spec)
+    if (l_packed) then
+      call unpack_mcica_data(mcica, mcica_int, mcica_real)
+    else
+      call read_mcica_data(mcica, mcica_data_file, sw_spec, lw_spec)
+    end if
   else
     cmessage = 'One or both spectrum names not found.'
     ierr=i_err_fatal
@@ -737,7 +822,11 @@ else if (present(sw_spectrum_name)) then
     end if
   end do
   if (l_sw) then
-    call read_mcica_data(mcica, mcica_data_file, sp_sw=sw_spec)
+    if (l_packed) then
+      call unpack_mcica_data(mcica, mcica_int, mcica_real)
+    else
+      call read_mcica_data(mcica, mcica_data_file, sp_sw=sw_spec)
+    end if
   else
     cmessage = 'SW spectrum name not found.'
     ierr=i_err_fatal
@@ -765,7 +854,11 @@ else if (present(lw_spectrum_name)) then
     end if
   end do
   if (l_lw) then
-    call read_mcica_data(mcica, mcica_data_file, sp_lw=lw_spec)
+    if (l_packed) then
+      call unpack_mcica_data(mcica, mcica_int, mcica_real)
+    else
+      call read_mcica_data(mcica, mcica_data_file, sp_lw=lw_spec)
+    end if
   else
     cmessage = 'LW spectrum name not found.'
     ierr=i_err_fatal
@@ -776,6 +869,66 @@ end if
 if (lhook) call dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
 
 end subroutine set_mcica
+
+
+subroutine get_mcica(sw_spectrum_name, lw_spectrum_name, &
+  mcica_int, mcica_real)
+
+! Pack the McICA data set by set_mcica for the given spectrum names
+! into plain arrays (serial), e.g. for a host model to send to other
+! processes, which then pass the arrays to set_mcica.
+
+use def_mcica, only: pack_mcica_data
+use realtype_rd, only: RealK
+use errormessagelength_mod, only: errormessagelength
+use ereport_mod, only: ereport
+use rad_pcf, only: i_err_fatal
+
+implicit none
+
+! Spectrum names, as passed to set_mcica
+character(len=*), intent(in), optional :: sw_spectrum_name, lw_spectrum_name
+
+! Packed McICA data
+integer, allocatable, intent(out) :: mcica_int(:)
+real(RealK), allocatable, intent(out) :: mcica_real(:)
+
+! Local variables
+integer :: id_mcica
+logical :: l_found
+integer :: ierr
+character(len=errormessagelength) :: cmessage
+character(len=*), parameter :: RoutineName='GET_MCICA'
+
+if (.not.allocated(mcica_data_array)) then
+  cmessage = 'No McICA data has been set: call set_mcica before get_mcica.'
+  ierr=i_err_fatal
+  call ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+end if
+
+! Find the McICA data in the same way as set_mcica stores it.
+l_found = .false.
+do id_mcica=1, size(mcica_data_array)
+  if (present(sw_spectrum_name).and.present(lw_spectrum_name)) then
+    l_found = (mcica_spectrum_name(1, id_mcica) == sw_spectrum_name) &
+        .and. (mcica_spectrum_name(2, id_mcica) == lw_spectrum_name)
+  else if (present(sw_spectrum_name)) then
+    l_found = (mcica_spectrum_name(1, id_mcica) == sw_spectrum_name)
+  else if (present(lw_spectrum_name)) then
+    l_found = (mcica_spectrum_name(1, id_mcica) == lw_spectrum_name)
+  end if
+  if (l_found) exit
+end do
+if (.not.l_found) then
+  cmessage = 'No McICA data found for these spectrum names: ' // &
+    'use the names that were passed to set_mcica.'
+  ierr=i_err_fatal
+  call ereport(ModuleName//':'//RoutineName, ierr, cmessage)
+end if
+
+call pack_mcica_data(mcica_data_array(id_mcica), mcica_int, mcica_real)
+
+end subroutine get_mcica
 
 
 end module socrates_set_spectrum

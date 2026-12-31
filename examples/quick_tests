@@ -22,6 +22,12 @@ cd runes_nc
 cd ../
 
 echo ---
+echo "Testing packing of spectral and McICA data (rank-0 read + broadcast):"
+cd spectral_pack
+./run_me || err=1
+cd ../
+
+echo ---
 echo "Testing raw_input to convert column data into input files:"
 cd raw_input
 ./run_me || err=1
